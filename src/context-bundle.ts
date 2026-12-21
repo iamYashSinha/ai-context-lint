@@ -41,7 +41,7 @@ function isWithin(root: string, file: string): boolean {
 
 async function buildContextBundle(
   root: string, result: ContextCompilerResult,
-  extract?: (file: string, source: string, task: string) => ContextExcerpt[],
+  extract?: (sources: ReadonlyMap<string, string>, roots: readonly string[], task: string) => Map<string, ContextExcerpt[]>,
 ) {
   const files = [...new Set(result.context.contextFiles)].sort();
   const selected = new Set(result.selectedFiles);
@@ -51,6 +51,8 @@ async function buildContextBundle(
 
   const excerptSections = [...sections];
   const excerpts: ContextExcerpt[] = [];
+  const sources = new Map<string, string>();
+  const entries = [];
   const realRoot = await fs.realpath(root);
   for (const file of files) {
     const absolute = path.resolve(root, file);
@@ -63,6 +65,7 @@ async function buildContextBundle(
     }
 
     const source = await fs.readFile(sourcePath, "utf8");
+    sources.set(file, source);
     const extension = path.extname(file).slice(1).toLowerCase();
     const language = /^[a-z0-9]+$/.test(extension)
       ? (Object.hasOwn(languageAliases, extension) ? languageAliases[extension] : extension)
@@ -77,19 +80,23 @@ async function buildContextBundle(
     const heading = `### ${inlineCode(file)}`;
     const explanation = `- ${selection}${rationale}`;
     sections.push(heading, explanation, fencedBlock(source, language));
-    if (extract) {
-      excerptSections.push(heading, explanation);
-      for (const excerpt of extract(file, source, result.task)) {
-        excerpts.push(excerpt);
-        excerptSections.push(
-          `- Lines ${excerpt.startLine}–${excerpt.endLine}. ${excerpt.reason}`,
-          fencedBlock(excerpt.source, language),
-        );
-      }
-    }
+    entries.push({ file, heading, explanation, language });
   }
   const wholeMarkdown = sections.join("\n\n") + "\n";
   if (!extract) return { markdown: wholeMarkdown };
+  const byFile = extract(sources, result.rootFiles ?? result.selectedFiles, result.task);
+  for (const { file, heading, explanation, language } of entries) {
+    const fileExcerpts = byFile.get(file) ?? [];
+    if (!fileExcerpts.length) continue;
+    excerptSections.push(heading, explanation);
+    for (const excerpt of fileExcerpts) {
+      excerpts.push(excerpt);
+      excerptSections.push(
+        `- Lines ${excerpt.startLine}–${excerpt.endLine}. ${excerpt.reason}`,
+        fencedBlock(excerpt.source, language),
+      );
+    }
+  }
   const markdown = excerptSections.join("\n\n") + "\n";
   return { markdown, comparison: {
     excerpts, estimatedTokens: estimateTokens(markdown),
@@ -102,8 +109,8 @@ export async function renderContextBundle(root: string, result: ContextCompilerR
 }
 
 export async function renderExcerptBundle(root: string, result: ContextCompilerResult) {
-  const { extractContextExcerpts } = await import("./context-excerpts.js");
-  return buildContextBundle(root, result, extractContextExcerpts);
+  const { resolveContextExcerpts } = await import("./context-excerpts.js");
+  return buildContextBundle(root, result, resolveContextExcerpts);
 }
 
 export async function writeContextBundle(destination: string, root: string, result: ContextCompilerResult): Promise<void> {

@@ -136,11 +136,16 @@ it("exports deterministic payment retry excerpts and counts both rendered bundle
     expect(excerpts).toContain("export class RetryPolicy");
     expect(excerpts).toContain("export class PaymentClient");
     expect(excerpts).toContain("export class HttpClient");
+    expect(excerpts).toContain("interface BackoffOptions");
+    expect(excerpts).toContain("function computeDelay");
+    expect(excerpts).toContain("computeDelay as calculateDelay");
+    expect(whole).toContain("function describeSchedule");
+    expect(excerpts).not.toContain("function describeSchedule");
     const comparison = report.excerptBundle!;
     expect(comparison.excerpts).toEqual(expect.arrayContaining([expect.objectContaining({
       path: "src/payment/RetryPolicy.ts",
       startLine: 1,
-      endLine: 5,
+      endLine: 15,
       source: expect.stringContaining("return operation()"),
     })]));
     for (const excerpt of comparison.excerpts) {

@@ -180,7 +180,7 @@ export async function compileContext(task: string, root: string, files: FileStat
       : { ...node, imports: [] });
   }
   return {
-    task, candidates, selectedFiles,
+    task, candidates, selectedFiles, rootFiles: [...roots, ...callerOnly],
     context: analyzeCombinedContext(selectedFiles, files, contextGraph),
   };
 }

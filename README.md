@@ -28,11 +28,14 @@ To try the first experimental declaration excerpts from a source checkout:
 npm run dev -- test-repo --task "Change retry behavior in PaymentService" --excerpts --json --output retry-context.md
 ```
 
-The compiler selects the same files and dependencies as whole-file mode. The excerpt pass
-can omit unreferenced, task-unrelated top-level functions in JavaScript and TypeScript
-modules. It keeps supporting code and falls back to whole files for unsupported syntax,
-scripts, or files that use `eval`. JSON includes the excerpt source, file and line range,
-selection reason, and estimated token counts for both complete Markdown bundles.
+The excerpt pass starts from task-selected files and traces statically named local imports,
+type references, and named re-exports across the selected dependency files. The payment
+fixture follows `RetryPolicy` through `backoff.ts` to a delay helper and its options type in
+`timing.ts`. It omits an unrelated exported function from that dependency. It keeps whole
+files when a local reference cannot be resolved or a module uses unsupported syntax, such
+as a dynamic import or wildcard re-export. TypeScript path aliases are tracked separately
+in issue #6. JSON includes source locations, reasons, and token counts for both Markdown
+bundles.
 
 For regular use, run `npm install -g ai-context-lint`, then use `ai-context-lint` directly.
 Pass a directory path in place of `.` to scan another repository.
