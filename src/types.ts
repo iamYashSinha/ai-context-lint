@@ -45,6 +45,13 @@ export interface ContextCompilerResult {
   selectedFiles: string[];
   context: CombinedContextAnalysis;
 }
+export interface ContextExcerpt {
+  path: string;
+  startLine: number;
+  endLine: number;
+  reason: string;
+  source: string;
+}
 export interface Report {
   root: string;
   files: FileStat[];
@@ -55,6 +62,11 @@ export interface Report {
   dependencyGraph: DependencyInfo[];
   combinedContext?: CombinedContextAnalysis;
   contextCompiler?: ContextCompilerResult;
+  excerptBundle?: {
+    excerpts: ContextExcerpt[];
+    estimatedTokens: number;
+    wholeFileEstimatedTokens: number;
+  };
   scopes?: {
     files: "task-selection";
     combinedContext: "task-context";

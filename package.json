@@ -10,7 +10,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc",
+    "build": "node node_modules/typescript/bin/tsc",
     "dev": "tsx src/cli.ts",
     "start": "node dist/cli.js",
     "test": "vitest run",
@@ -38,7 +38,8 @@
   "dependencies": {
     "commander": "^15.0.0",
     "fast-glob": "^3.3.3",
-    "gpt-tokenizer": "^4.0.0"
+    "gpt-tokenizer": "^4.0.0",
+    "typescript-parser": "npm:typescript@5.9.3"
   },
   "devDependencies": {
     "@types/node": "^26.6.4",

@@ -2,6 +2,7 @@
 import path from "node:path";
 import process from "node:process";
 import fs from "node:fs";
+import { writeFile } from "node:fs/promises";
 import { Command } from "commander";
 import { scanRepository } from "./scanner.js";
 import { analyzeFiles, analyzeContextHotspots } from "./analyzer.js";
@@ -9,7 +10,7 @@ import { printReport } from "./reporter.js";
 import type { Report } from "./types.js";
 import { buildDependencyGraph } from "./dependencies.js";
 import { analyzeContext, analyzeCombinedContext } from "./context.js";
-import { writeContextBundle } from "./context-bundle.js";
+import { renderExcerptBundle, writeContextBundle } from "./context-bundle.js";
 import { compileContext } from "./context-compiler.js";
 
 const packageJson = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
@@ -24,8 +25,10 @@ program
   .option("--max-tokens <number>", "maximum allowed token count")
   .option("--files <files...>", "analyze context for specific files")
   .option("--task <description>", "compile experimental task-specific context")
+  .option("--excerpts", "include experimental declaration-level context for --task")
   .option("--output <path>", "write a Markdown context bundle for --task")
   .action(async (inputPath: string, options) => {
+    if (options.excerpts && !options.task) throw new Error("--excerpts requires --task");
     if (options.task && options.files) throw new Error("--task and --files cannot be combined");
     if (options.output !== undefined) {
       if (!options.task) throw new Error("--output requires --task");
@@ -73,9 +76,18 @@ program
         process.exit(1);
       }
     }
+    const excerptBundle = options.excerpts && contextCompiler
+      ? await renderExcerptBundle(root, contextCompiler)
+      : undefined;
+    report.excerptBundle = excerptBundle?.comparison;
     if (options.output !== undefined && contextCompiler) {
       try {
-        await writeContextBundle(path.resolve(options.output), root, contextCompiler);
+        const destination = path.resolve(options.output);
+        if (excerptBundle) {
+          await writeFile(destination, excerptBundle.markdown, { encoding: "utf8", flag: "wx" });
+        } else {
+          await writeContextBundle(destination, root, contextCompiler);
+        }
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         throw new Error(`Could not export Markdown bundle to ${JSON.stringify(options.output)}: ${message}`);
@@ -86,5 +98,9 @@ program
       return;
     }
     printReport(report);
+    if (report.excerptBundle) {
+      const { estimatedTokens, wholeFileEstimatedTokens } = report.excerptBundle;
+      console.log(`Markdown bundle: ${estimatedTokens} estimated tokens (whole files: ${wholeFileEstimatedTokens}).`);
+    }
   });
 program.parseAsync().catch(error => { console.error(error); process.exit(1); });
