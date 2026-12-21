@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { estimateTokens } from "./tokenizer.js";
+import type { ExcerptResolution } from "./context-excerpts.js";
 import type { ContextCompilerResult, ContextExcerpt } from "./types.js";
 
 const languageAliases: Readonly<Record<string, string>> = {
@@ -41,7 +42,7 @@ function isWithin(root: string, file: string): boolean {
 
 async function buildContextBundle(
   root: string, result: ContextCompilerResult,
-  extract?: (sources: ReadonlyMap<string, string>, roots: readonly string[], task: string) => Map<string, ContextExcerpt[]>,
+  extract?: (sources: ReadonlyMap<string, string>, roots: readonly string[], task: string) => ExcerptResolution,
 ) {
   const files = [...new Set(result.context.contextFiles)].sort();
   const selected = new Set(result.selectedFiles);
@@ -84,7 +85,7 @@ async function buildContextBundle(
   }
   const wholeMarkdown = sections.join("\n\n") + "\n";
   if (!extract) return { markdown: wholeMarkdown };
-  const byFile = extract(sources, result.rootFiles ?? result.selectedFiles, result.task);
+  const { byFile, resolution } = extract(sources, result.rootFiles ?? result.selectedFiles, result.task);
   for (const { file, heading, explanation, language } of entries) {
     const fileExcerpts = byFile.get(file) ?? [];
     if (!fileExcerpts.length) continue;
@@ -99,7 +100,7 @@ async function buildContextBundle(
   }
   const markdown = excerptSections.join("\n\n") + "\n";
   return { markdown, comparison: {
-    excerpts, estimatedTokens: estimateTokens(markdown),
+    excerpts, resolution, estimatedTokens: estimateTokens(markdown),
     wholeFileEstimatedTokens: estimateTokens(wholeMarkdown),
   } };
 }

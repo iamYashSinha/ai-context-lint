@@ -159,3 +159,41 @@ it("exports deterministic payment retry excerpts and counts both rendered bundle
     await rm(temp, { recursive: true, force: true });
   }
 }, 15000);
+
+it("exports matching JavaScript retry excerpts in JSON and repeatable Markdown", async () => {
+  const temp = await mkdtemp(path.join(os.tmpdir(), "js-retry-excerpts-"));
+  try {
+    const run = (output: string): Report => JSON.parse(execFileSync(process.execPath, [
+      "--import", "tsx", "src/cli.ts", "tests/fixtures/javascript-retry",
+      "--task", "Change JavaScriptRetryPolicy retry behavior", "--excerpts", "--json", "--output", output,
+    ], { encoding: "utf8" }));
+    const firstPath = path.join(temp, "first.md");
+    const secondPath = path.join(temp, "second.md");
+    const first = run(firstPath).excerptBundle!;
+    const second = run(secondPath).excerptBundle!;
+    const [markdown, repeated] = await Promise.all([readFile(firstPath, "utf8"), readFile(secondPath, "utf8")]);
+    expect(repeated).toBe(markdown);
+    expect(second).toEqual(first);
+    expect(first.resolution).toBe("resolved");
+
+    const rendered = [...markdown.matchAll(
+      /^### ` "([^"]+)" `\n[\s\S]*?^- Lines (\d+)–(\d+)\. (.*)\n\n```js\n([\s\S]*?)\n```/gm,
+    )].map(([, path, startLine, endLine, reason, source]) => ({
+      path, startLine: Number(startLine), endLine: Number(endLine), reason, source,
+    }));
+    expect(rendered).toEqual(first.excerpts.map(({ path, startLine, endLine, reason, source }) => ({
+      path, startLine, endLine, reason, source: source.replace(/\n$/, ""),
+    })));
+    const [policy, barrel, timing] = first.excerpts;
+    expect(policy.path).toBe("JavaScriptRetryPolicy.js");
+    expect(barrel.path).toBe("backoff.js");
+    expect(timing.path).toBe("timing.js");
+    expect(timing.source).toContain("function computeDelay");
+    expect(markdown).not.toContain("function describeSchedule");
+    expect(policy.prerequisiteIds).toEqual([barrel.id]);
+    expect(barrel.prerequisiteIds).toEqual([timing.id]);
+    expect(timing.prerequisiteIds).toEqual([]);
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+}, 15000);
