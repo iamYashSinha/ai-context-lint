@@ -10,6 +10,8 @@ All notable changes to this project will be documented here.
 
 - Follow named imports, type references, and named re-exports in experimental task excerpts, with whole-file fallback for unresolved references.
 
+- Excerpt JSON reports stable per-bundle IDs, direct prerequisite links, and explicit whole-file fallback for budget selection.
+
 ## [0.3.0]
 
 ### Added

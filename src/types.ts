@@ -47,6 +47,8 @@ export interface ContextCompilerResult {
   context: CombinedContextAnalysis;
 }
 export interface ContextExcerpt {
+  id: string;
+  prerequisiteIds: string[];
   path: string;
   startLine: number;
   endLine: number;
@@ -64,6 +66,7 @@ export interface Report {
   combinedContext?: CombinedContextAnalysis;
   contextCompiler?: ContextCompilerResult;
   excerptBundle?: {
+    resolution: "resolved" | "whole-file-fallback";
     excerpts: ContextExcerpt[];
     estimatedTokens: number;
     wholeFileEstimatedTokens: number;

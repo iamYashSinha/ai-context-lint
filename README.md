@@ -37,6 +37,14 @@ as a dynamic import or wildcard re-export. TypeScript path aliases are tracked s
 in issue #6. JSON includes source locations, reasons, and token counts for both Markdown
 bundles.
 
+JSON also includes an `id` and sorted, direct `prerequisiteIds` for each excerpt. For
+example, the retry policy points to its re-export, which points to the delay helper.
+IDs identify source spans within a bundle and are repeatable for identical input.
+Consumers can follow the links with a visited set to handle shared prerequisites and
+cycles. A bundle with `resolution: "whole-file-fallback"` has unknown prerequisites.
+Treat it as a single unit when selecting context. The links are reported in JSON, while
+Markdown continues to show the corresponding source, line ranges, and reasons.
+
 For regular use, run `npm install -g ai-context-lint`, then use `ai-context-lint` directly.
 Pass a directory path in place of `.` to scan another repository.
 

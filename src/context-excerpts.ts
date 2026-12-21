@@ -28,17 +28,30 @@ function unrelatedFunctions(ast: ts.SourceFile, task: string): ts.Statement[] {
   );
 }
 
-function renderExcerpts(ast: ts.SourceFile, removable: readonly ts.Statement[], reason: string): ContextExcerpt[] {
+interface ExcerptSpan {
+  start: number;
+  end: number;
+  excerpt: ContextExcerpt;
+}
+
+function renderExcerpts(
+  ast: ts.SourceFile, file: string, removable: readonly ts.Statement[], reason: string,
+): ExcerptSpan[] {
   const source = ast.text;
-  const file = ast.fileName;
   const line = (offset: number) => ast.getLineAndCharacterOfPosition(offset).line + 1;
-  function excerpt(start: number, end: number): ContextExcerpt {
-    return { path: file, startLine: line(start), endLine: line(Math.max(start, end - 1)),
-      reason, source: source.slice(start, end) };
+  function excerpt(start: number, end: number): ExcerptSpan {
+    return {
+      start, end,
+      excerpt: {
+        id: `${file}:${start}-${end}`, prerequisiteIds: [], path: file,
+        startLine: line(start), endLine: line(Math.max(start, end - 1)),
+        reason, source: source.slice(start, end),
+      },
+    };
   }
   if (!removable.length) return [excerpt(0, source.length)];
 
-  const excerpts: ContextExcerpt[] = [];
+  const excerpts: ExcerptSpan[] = [];
   let start = 0;
   const keep = (end: number) => {
     const content = source.slice(start, end);
@@ -62,20 +75,26 @@ function words(text: string): string[] {
   return text.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().match(/[a-z0-9]+/g) ?? [];
 }
 
+export interface ExcerptResolution {
+  resolution: "resolved" | "whole-file-fallback";
+  byFile: Map<string, ContextExcerpt[]>;
+}
+
 export function resolveContextExcerpts(
   sources: ReadonlyMap<string, string>, roots: readonly string[], task: string,
-): Map<string, ContextExcerpt[]> {
+): ExcerptResolution {
   const virtualPath = (file: string) => file.split("\\").join("/");
   const byVirtualPath = new Map([...sources.keys()].map(file => [virtualPath(file), file]));
   const files = new Map([...byVirtualPath].map(([name, file]) => [
     name, ts.createSourceFile(name, sources.get(file)!, ts.ScriptTarget.Latest, true),
   ]));
-  const originalPath = (excerpt: ContextExcerpt): ContextExcerpt => ({
-    ...excerpt, path: byVirtualPath.get(excerpt.path) ?? excerpt.path,
+  const wholeBundle = (reason: string): ExcerptResolution => ({
+    resolution: "whole-file-fallback",
+    byFile: new Map([...files].map(([name, ast]) => {
+      const file = byVirtualPath.get(name)!;
+      return [file, renderExcerpts(ast, file, [], reason).map(span => span.excerpt)];
+    })),
   });
-  const wholeBundle = (reason: string) => new Map([...files].map(([file, ast]) => [
-    byVirtualPath.get(file)!, renderExcerpts(ast, [], reason).map(originalPath),
-  ]));
   const options: ts.CompilerOptions = {
     allowJs: true, noLib: true, types: [], jsx: ts.JsxEmit.Preserve,
     moduleResolution: ts.ModuleResolutionKind.Bundler, module: ts.ModuleKind.ESNext,
@@ -97,6 +116,14 @@ export function resolveContextExcerpts(
   const rootSet = new Set(roots.map(virtualPath));
   const kept = new Set<ts.Statement>();
   const pending: ts.Statement[] = [];
+  const prerequisites = new Map<ts.Statement, Set<ts.Statement>>();
+  function requireStatement(from: ts.Statement, to: ts.Statement): void {
+    if (from === to) return;
+    const required = prerequisites.get(from) ?? new Set<ts.Statement>();
+    required.add(to);
+    prerequisites.set(from, required);
+    keep(to);
+  }
   function keep(statement: ts.Statement): void {
     if (kept.has(statement)) return;
     kept.add(statement);
@@ -136,34 +163,96 @@ export function resolveContextExcerpts(
   }
 
   let unresolved: string | undefined;
-  function follow(node: ts.Node): void {
+  function follow(node: ts.Node, from: ts.Statement): void {
     if (unresolved) return;
     if (ts.isIdentifier(node)) {
       let symbol = ts.isShorthandPropertyAssignment(node.parent)
         ? checker.getShorthandAssignmentValueSymbol(node.parent)
         : checker.getSymbolAtLocation(node);
-      if (symbol && symbol.flags & ts.SymbolFlags.Alias) {
-        symbol = checker.getAliasedSymbol(symbol);
-        if (!symbol.declarations?.length) {
+      const aliases = new Set<ts.Symbol>();
+      let consumers = [from];
+      while (symbol && !aliases.has(symbol)) {
+        const owners = (symbol.declarations ?? []).flatMap(declaration => {
+          let owner: ts.Node = declaration;
+          while (owner.parent && !ts.isSourceFile(owner.parent)) owner = owner.parent;
+          return owner.parent && ts.isSourceFile(owner.parent) && ts.isStatement(owner) ? [owner] : [];
+        });
+        for (const consumer of consumers) {
+          for (const owner of owners) requireStatement(consumer, owner);
+        }
+        if (!(symbol.flags & ts.SymbolFlags.Alias)) break;
+
+        aliases.add(symbol);
+        // Follow one hop at a time so import and re-export statements remain prerequisites.
+        symbol = checker.getImmediateAliasedSymbol(symbol);
+        if (!symbol?.declarations?.length || aliases.has(symbol)) {
           unresolved = `Kept whole files because the imported or re-exported name ${node.text} could not be resolved in ${node.getSourceFile().fileName}.`;
           return;
         }
-      }
-      for (const declaration of symbol?.declarations ?? []) {
-        let owner: ts.Node = declaration;
-        while (owner.parent && !ts.isSourceFile(owner.parent)) owner = owner.parent;
-        if (owner.parent && ts.isSourceFile(owner.parent) && ts.isStatement(owner)) keep(owner);
+        if (owners.length) consumers = owners;
       }
     }
-    ts.forEachChild(node, follow);
+    ts.forEachChild(node, child => follow(child, from));
   }
-  for (let index = 0; index < pending.length && !unresolved; index++) follow(pending[index]);
+  for (let index = 0; index < pending.length && !unresolved; index++) follow(pending[index], pending[index]);
   if (unresolved) return wholeBundle(unresolved);
 
-  return new Map([...files].map(([file, ast]) => [
-    byVirtualPath.get(file)!, renderExcerpts(ast, ast.statements.filter(statement => !kept.has(statement)),
-      rootSet.has(file) ? supportingCode : "Kept referenced declarations and supporting statements.").map(originalPath),
-  ]));
+  // Import and re-export statements can execute supporting code in another module.
+  for (const ast of files.values()) {
+    for (const statement of ast.statements) {
+      if (!ts.isImportDeclaration(statement) && !ts.isExportDeclaration(statement)) continue;
+      if (ts.isImportDeclaration(statement) ? statement.importClause?.isTypeOnly : statement.isTypeOnly) continue;
+      if (!statement.moduleSpecifier) continue;
+      const bareImport = ts.isImportDeclaration(statement) && !statement.importClause;
+      const imported = checker.getSymbolAtLocation(statement.moduleSpecifier)?.valueDeclaration;
+      if (!imported || !ts.isSourceFile(imported)) {
+        if (bareImport) {
+          return wholeBundle(`Kept whole files because a side-effect import could not be resolved from ${ast.fileName}.`);
+        }
+        continue;
+      }
+      if (bareImport) {
+        for (const sibling of ast.statements) {
+          if (kept.has(sibling)) requireStatement(sibling, statement);
+        }
+      }
+      for (const target of imported.statements) {
+        if (kept.has(target) && !canOmitWhenUnreferenced(target)) requireStatement(statement, target);
+      }
+    }
+  }
+
+  const byFile = new Map<string, ContextExcerpt[]>();
+  const excerptByStatement = new Map<ts.Statement, ContextExcerpt>();
+  for (const [name, ast] of files) {
+    const file = byVirtualPath.get(name)!;
+    const spans = renderExcerpts(ast, file, ast.statements.filter(statement => !kept.has(statement)),
+      rootSet.has(name) ? supportingCode : "Kept referenced declarations and supporting statements.");
+    byFile.set(file, spans.map(span => span.excerpt));
+    let index = 0;
+    for (const statement of ast.statements) {
+      if (!kept.has(statement)) continue;
+      const start = statement.getStart(ast);
+      while (spans[index] && start >= spans[index].end) index++;
+      const span = spans[index];
+      if (span && start >= span.start) excerptByStatement.set(statement, span.excerpt);
+    }
+  }
+
+  const idsByExcerpt = new Map<ContextExcerpt, Set<string>>();
+  for (const [statement, dependencies] of prerequisites) {
+    const excerpt = excerptByStatement.get(statement);
+    if (!excerpt) continue;
+    const ids = idsByExcerpt.get(excerpt) ?? new Set<string>();
+    for (const dependency of dependencies) {
+      const required = excerptByStatement.get(dependency);
+      if (required && required !== excerpt) ids.add(required.id);
+    }
+    idsByExcerpt.set(excerpt, ids);
+  }
+  for (const [excerpt, ids] of idsByExcerpt) excerpt.prerequisiteIds = [...ids].sort();
+
+  return { resolution: "resolved", byFile };
 }
 
 function canOmitWhenUnreferenced(statement: ts.Statement): boolean {
