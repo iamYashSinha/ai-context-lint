@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented here.
 
+## [Unreleased]
+
+### Added
+
+- Experimental `--excerpts` mode for task context. Include declaration excerpts with source locations and compare the estimated token cost of the rendered Markdown against whole files.
+
 ## [0.3.0]
 
 ### Added

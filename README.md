@@ -22,6 +22,18 @@ the task, repository-relative paths, selection reasons, and full source to `cont
 Choose a new file in an existing directory. Add `--json` to keep JSON on stdout while
 writing the bundle. `--task` and `--files` are mutually exclusive.
 
+To try the first experimental declaration excerpts from a source checkout:
+
+```bash
+npm run dev -- test-repo --task "Change retry behavior in PaymentService" --excerpts --json --output retry-context.md
+```
+
+The compiler selects the same files and dependencies as whole-file mode. The excerpt pass
+can omit unreferenced, task-unrelated top-level functions in JavaScript and TypeScript
+modules. It keeps supporting code and falls back to whole files for unsupported syntax,
+scripts, or files that use `eval`. JSON includes the excerpt source, file and line range,
+selection reason, and estimated token counts for both complete Markdown bundles.
+
 For regular use, run `npm install -g ai-context-lint`, then use `ai-context-lint` directly.
 Pass a directory path in place of `.` to scan another repository.
 

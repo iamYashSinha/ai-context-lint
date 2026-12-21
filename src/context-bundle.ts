@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { ContextCompilerResult } from "./types.js";
+import { estimateTokens } from "./tokenizer.js";
+import type { ContextCompilerResult, ContextExcerpt } from "./types.js";
 
 const languageAliases: Readonly<Record<string, string>> = {
   cjs: "javascript",
@@ -38,13 +39,18 @@ function isWithin(root: string, file: string): boolean {
     !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }
 
-export async function renderContextBundle(root: string, result: ContextCompilerResult): Promise<string> {
+async function buildContextBundle(
+  root: string, result: ContextCompilerResult,
+  extract?: (file: string, source: string, task: string) => ContextExcerpt[],
+) {
   const files = [...new Set(result.context.contextFiles)].sort();
   const selected = new Set(result.selectedFiles);
   const candidates = new Map(result.candidates.map(candidate => [candidate.file, candidate]));
   const sections = ["# Task context bundle", "## Task", fencedBlock(result.task, "text"), "## Source files"];
   if (!files.length) sections.push("No source files matched this task.");
 
+  const excerptSections = [...sections];
+  const excerpts: ContextExcerpt[] = [];
   const realRoot = await fs.realpath(root);
   for (const file of files) {
     const absolute = path.resolve(root, file);
@@ -68,9 +74,36 @@ export async function renderContextBundle(root: string, result: ContextCompilerR
     const rationale = candidate?.reasons.length
       ? `\n- Compiler signals (score ${candidate.score}): ${candidate.reasons.map(inlineCode).join(", ")}`
       : "";
-    sections.push(`### ${inlineCode(file)}`, `- ${selection}${rationale}`, fencedBlock(source, language));
+    const heading = `### ${inlineCode(file)}`;
+    const explanation = `- ${selection}${rationale}`;
+    sections.push(heading, explanation, fencedBlock(source, language));
+    if (extract) {
+      excerptSections.push(heading, explanation);
+      for (const excerpt of extract(file, source, result.task)) {
+        excerpts.push(excerpt);
+        excerptSections.push(
+          `- Lines ${excerpt.startLine}–${excerpt.endLine}. ${excerpt.reason}`,
+          fencedBlock(excerpt.source, language),
+        );
+      }
+    }
   }
-  return sections.join("\n\n") + "\n";
+  const wholeMarkdown = sections.join("\n\n") + "\n";
+  if (!extract) return { markdown: wholeMarkdown };
+  const markdown = excerptSections.join("\n\n") + "\n";
+  return { markdown, comparison: {
+    excerpts, estimatedTokens: estimateTokens(markdown),
+    wholeFileEstimatedTokens: estimateTokens(wholeMarkdown),
+  } };
+}
+
+export async function renderContextBundle(root: string, result: ContextCompilerResult): Promise<string> {
+  return (await buildContextBundle(root, result)).markdown;
+}
+
+export async function renderExcerptBundle(root: string, result: ContextCompilerResult) {
+  const { extractContextExcerpts } = await import("./context-excerpts.js");
+  return buildContextBundle(root, result, extractContextExcerpts);
 }
 
 export async function writeContextBundle(destination: string, root: string, result: ContextCompilerResult): Promise<void> {

@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { expect, it } from "vitest";
 import type { Report } from "../src/types.js";
+import { estimateTokens } from "../src/tokenizer.js";
 
 it("reports the same task context in text and JSON and labels repository import costs separately", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "context-report-"));
@@ -113,3 +114,43 @@ it("exports exactly the task context including shared caller dependencies and pr
     await rm(root, { recursive: true, force: true });
   }
 }, 20_000);
+
+it("exports deterministic payment retry excerpts and counts both rendered bundles", async () => {
+  const temp = await mkdtemp(path.join(os.tmpdir(), "retry-excerpts-"));
+  try {
+    const task = ["test-repo", "--task", "Change retry behavior in PaymentService", "--json"];
+    const run = (...args: string[]) => execFileSync(
+      process.execPath, ["--import", "tsx", "src/cli.ts", ...task, ...args],
+      { encoding: "utf8" },
+    );
+    const wholePath = path.join(temp, "whole.md");
+    const excerptPath = path.join(temp, "excerpts.md");
+    const wholeReport: Report = JSON.parse(run("--output", wholePath));
+    expect(wholeReport).not.toHaveProperty("excerptBundle");
+    const report: Report = JSON.parse(run("--excerpts", "--output", excerptPath));
+    expect(JSON.parse(run("--excerpts"))).toEqual(report);
+    const [whole, excerpts] = await Promise.all([readFile(wholePath, "utf8"), readFile(excerptPath, "utf8")]);
+    expect(whole).toContain("function formatReceipt");
+    expect(excerpts).not.toContain("function formatReceipt");
+    expect(excerpts).toContain("this.retry.execute");
+    expect(excerpts).toContain("export class RetryPolicy");
+    expect(excerpts).toContain("export class PaymentClient");
+    expect(excerpts).toContain("export class HttpClient");
+    const comparison = report.excerptBundle!;
+    expect(comparison.excerpts).toEqual(expect.arrayContaining([expect.objectContaining({
+      path: "src/payment/RetryPolicy.ts",
+      startLine: 1,
+      endLine: 5,
+      source: expect.stringContaining("return operation()"),
+    })]));
+    for (const excerpt of comparison.excerpts) {
+      expect(excerpts).toContain(`Lines ${excerpt.startLine}–${excerpt.endLine}. ${excerpt.reason}`);
+      expect(excerpts).toContain(excerpt.source);
+    }
+    expect(comparison.estimatedTokens).toBe(estimateTokens(excerpts));
+    expect(comparison.wholeFileEstimatedTokens).toBe(estimateTokens(whole));
+    expect(comparison.estimatedTokens).toBeLessThan(comparison.wholeFileEstimatedTokens);
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+}, 15000);
