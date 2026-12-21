@@ -43,6 +43,7 @@ export interface ContextCompilerResult {
   task: string;
   candidates: ContextCandidate[];
   selectedFiles: string[];
+  rootFiles?: string[];
   context: CombinedContextAnalysis;
 }
 export interface ContextExcerpt {

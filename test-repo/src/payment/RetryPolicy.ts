@@ -1,6 +1,16 @@
+import { calculateDelay, type BackoffOptions } from "./backoff.js";
+
 export class RetryPolicy {
+  constructor(private readonly backoff: BackoffOptions = { initialDelayMs: 0 }) {}
+
   async execute<T>(operation: () => Promise<T>): Promise<T> {
-    return operation();
+    try {
+      return await operation();
+    } catch {
+      const delay = calculateDelay(this.backoff);
+      if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+      return operation();
+    }
   }
 }
 

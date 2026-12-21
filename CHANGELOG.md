@@ -8,6 +8,8 @@ All notable changes to this project will be documented here.
 
 - Experimental `--excerpts` mode for task context. Include declaration excerpts with source locations and compare the estimated token cost of the rendered Markdown against whole files.
 
+- Follow named imports, type references, and named re-exports in experimental task excerpts, with whole-file fallback for unresolved references.
+
 ## [0.3.0]
 
 ### Added
