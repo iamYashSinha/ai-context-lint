@@ -1,0 +1,40 @@
+[
+  {
+    "arm": "direct",
+    "model": "gpt-6-sol",
+    "usage": {
+      "input_tokens": 41795,
+      "cached_input_tokens": 39487,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 134,
+      "reasoning_output_tokens": 0
+    },
+    "estimatedApiUSD": 0.0138534,
+    "elapsedMs": 12050,
+    "prepMs": 0,
+    "commands": [
+      "/bin/zsh -lc \"rg -n '10%|0\\\\.10|10 / 100|10/100|discount' .\"",
+      "/bin/zsh -lc 'cat pricing.ts'"
+    ],
+    "answer": "{\"file\":\"pricing.ts\",\"before\":\"  return Math.round(subtotalCents * 0.10);\",\"after\":\"  return Math.round(subtotalCents * 0.15);\"}",
+    "passed": true
+  },
+  {
+    "arm": "excerpts",
+    "model": "gpt-6-sol",
+    "usage": {
+      "input_tokens": 14042,
+      "cached_input_tokens": 11904,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 44,
+      "reasoning_output_tokens": 0
+    },
+    "estimatedApiUSD": 0.0070968,
+    "elapsedMs": 6344,
+    "prepMs": 408,
+    "bundleTokens": 337,
+    "commands": [],
+    "answer": "{\"file\":\"pricing.ts\",\"before\":\"  return Math.round(subtotalCents * 0.10);\",\"after\":\"  return Math.round(subtotalCents * 0.15);\"}",
+    "passed": true
+  }
+]

@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented here.
 
+## [Unreleased]
+
+- Added a shopping cart benchmark comparing direct prompting with prepared excerpts, including offline verification of the proposed edit and estimated API cost.
+
 ## [0.4.0] - 2026-12-21
 
 ### Added

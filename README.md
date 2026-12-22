@@ -170,6 +170,8 @@ return a nonzero status. When a CI budget is set, the CLI checks it before writi
 <details>
 <summary>Compiler scoring, limitations, and benchmarks</summary>
 
+See the [20-session shopping cart benchmark](benchmarks/cart/RESULTS.md) for measured Codex usage with and without prepared excerpts.
+
 #### Task intent and scoring
 
 The compiler recognizes interface changes first, then testing, bug-fix, refactor, and explanation

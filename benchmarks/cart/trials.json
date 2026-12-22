@@ -1,0 +1,402 @@
+[
+  {
+    "pair": 1,
+    "arm": "direct",
+    "model": "gpt-6-sol",
+    "usage": {
+      "input_tokens": 44940,
+      "cached_input_tokens": 41585,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 130,
+      "reasoning_output_tokens": 0
+    },
+    "estimatedApiUSD": 0.016327,
+    "elapsedMs": 10006,
+    "prepMs": 0,
+    "commands": [
+      "/bin/zsh -lc \"rg -n '10%|0\\\\.10|10 / 100|discount' .\"",
+      "/bin/zsh -lc 'cat pricing.ts'"
+    ],
+    "answer": "{\"file\":\"pricing.ts\",\"before\":\"  return Math.round(subtotalCents * 0.10);\",\"after\":\"  return Math.round(subtotalCents * 0.15);\"}",
+    "passed": true
+  },
+  {
+    "pair": 1,
+    "arm": "excerpts",
+    "model": "gpt-6-sol",
+    "usage": {
+      "input_tokens": 14046,
+      "cached_input_tokens": 11904,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 44,
+      "reasoning_output_tokens": 0
+    },
+    "estimatedApiUSD": 0.0071048,
+    "elapsedMs": 7086,
+    "prepMs": 428,
+    "bundleTokens": 337,
+    "commands": [],
+    "answer": "{\"file\":\"pricing.ts\",\"before\":\"  return Math.round(subtotalCents * 0.10);\",\"after\":\"  return Math.round(subtotalCents * 0.15);\"}",
+    "passed": true
+  },
+  {
+    "pair": 2,
+    "arm": "excerpts",
+    "model": "gpt-6-sol",
+    "usage": {
+      "input_tokens": 14044,
+      "cached_input_tokens": 11904,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 44,
+      "reasoning_output_tokens": 0
+    },
+    "estimatedApiUSD": 0.0071008,
+    "elapsedMs": 6273,
+    "prepMs": 356,
+    "bundleTokens": 337,
+    "commands": [],
+    "answer": "{\"file\":\"pricing.ts\",\"before\":\"  return Math.round(subtotalCents * 0.10);\",\"after\":\"  return Math.round(subtotalCents * 0.15);\"}",
+    "passed": true
+  },
+  {
+    "pair": 2,
+    "arm": "direct",
+    "model": "gpt-6-sol",
+    "usage": {
+      "input_tokens": 41873,
+      "cached_input_tokens": 39483,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 137,
+      "reasoning_output_tokens": 0
+    },
+    "estimatedApiUSD": 0.0140466,
+    "elapsedMs": 9925,
+    "prepMs": 0,
+    "commands": [
+      "/bin/zsh -lc \"rg -n '10%|0\\\\.10|10 / 100|discount' .\"",
+      "/bin/zsh -lc 'cat pricing.ts cartDiscount.ts; rg --files'"
+    ],
+    "answer": "{\"file\":\"pricing.ts\",\"before\":\"  return Math.round(subtotalCents * 0.10);\",\"after\":\"  return Math.round(subtotalCents * 0.15);\"}",
+    "passed": true
+  },
+  {
+    "pair": 3,
+    "arm": "direct",
+    "model": "gpt-6-sol",
+    "usage": {
+      "input_tokens": 41775,
+      "cached_input_tokens": 39475,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 130,
+      "reasoning_output_tokens": 0
+    },
+    "estimatedApiUSD": 0.013795,
+    "elapsedMs": 9017,
+    "prepMs": 0,
+    "commands": [
+      "/bin/zsh -lc \"rg -n '10%|0\\\\.10|10 / 100|discount' .\"",
+      "/bin/zsh -lc 'cat pricing.ts'"
+    ],
+    "answer": "{\"file\":\"pricing.ts\",\"before\":\"  return Math.round(subtotalCents * 0.10);\",\"after\":\"  return Math.round(subtotalCents * 0.15);\"}",
+    "passed": true
+  },
+  {
+    "pair": 3,
+    "arm": "excerpts",
+    "model": "gpt-6-sol",
+    "usage": {
+      "input_tokens": 14044,
+      "cached_input_tokens": 11904,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 44,
+      "reasoning_output_tokens": 0
+    },
+    "estimatedApiUSD": 0.0071008,
+    "elapsedMs": 6737,
+    "prepMs": 386,
+    "bundleTokens": 337,
+    "commands": [],
+    "answer": "{\"file\":\"pricing.ts\",\"before\":\"  return Math.round(subtotalCents * 0.10);\",\"after\":\"  return Math.round(subtotalCents * 0.15);\"}",
+    "passed": true
+  },
+  {
+    "pair": 4,
+    "arm": "excerpts",
+    "model": "gpt-6-sol",
+    "usage": {
+      "input_tokens": 14040,
+      "cached_input_tokens": 11904,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 44,
+      "reasoning_output_tokens": 0
+    },
+    "estimatedApiUSD": 0.0070928,
+    "elapsedMs": 6087,
+    "prepMs": 356,
+    "bundleTokens": 337,
+    "commands": [],
+    "answer": "{\"file\":\"pricing.ts\",\"before\":\"  return Math.round(subtotalCents * 0.10);\",\"after\":\"  return Math.round(subtotalCents * 0.15);\"}",
+    "passed": true
+  },
+  {
+    "pair": 4,
+    "arm": "direct",
+    "model": "gpt-6-sol",
+    "usage": {
+      "input_tokens": 41837,
+      "cached_input_tokens": 39479,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 135,
+      "reasoning_output_tokens": 0
+    },
+    "estimatedApiUSD": 0.0139618,
+    "elapsedMs": 9658,
+    "prepMs": 0,
+    "commands": [
+      "/bin/zsh -lc \"rg -n '10%|0\\\\.10|10 / 100|discount' .\"",
+      "/bin/zsh -lc 'cat pricing.ts; cat cartDiscount.ts'"
+    ],
+    "answer": "{\"file\":\"pricing.ts\",\"before\":\"  return Math.round(subtotalCents * 0.10);\",\"after\":\"  return Math.round(subtotalCents * 0.15);\"}",
+    "passed": true
+  },
+  {
+    "pair": 5,
+    "arm": "direct",
+    "model": "gpt-6-sol",
+    "usage": {
+      "input_tokens": 41846,
+      "cached_input_tokens": 39479,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 144,
+      "reasoning_output_tokens": 0
+    },
+    "estimatedApiUSD": 0.0140698,
+    "elapsedMs": 9960,
+    "prepMs": 0,
+    "commands": [
+      "/bin/zsh -lc \"rg -n '10%|0\\\\.10|10 / 100|discount' .\"",
+      "/bin/zsh -lc \"cat pricing.ts cartDiscount.ts; rg --files -g 'AGENTS.md'\""
+    ],
+    "answer": "{\"file\":\"pricing.ts\",\"before\":\"  return Math.round(subtotalCents * 0.10);\",\"after\":\"  return Math.round(subtotalCents * 0.15);\"}",
+    "passed": true
+  },
+  {
+    "pair": 5,
+    "arm": "excerpts",
+    "model": "gpt-6-sol",
+    "usage": {
+      "input_tokens": 14042,
+      "cached_input_tokens": 11904,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 44,
+      "reasoning_output_tokens": 0
+    },
+    "estimatedApiUSD": 0.0070968,
+    "elapsedMs": 6297,
+    "prepMs": 388,
+    "bundleTokens": 337,
+    "commands": [],
+    "answer": "{\"file\":\"pricing.ts\",\"before\":\"  return Math.round(subtotalCents * 0.10);\",\"after\":\"  return Math.round(subtotalCents * 0.15);\"}",
+    "passed": true
+  },
+  {
+    "pair": 6,
+    "arm": "excerpts",
+    "model": "gpt-6-sol",
+    "usage": {
+      "input_tokens": 14046,
+      "cached_input_tokens": 11904,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 44,
+      "reasoning_output_tokens": 0
+    },
+    "estimatedApiUSD": 0.0071048,
+    "elapsedMs": 6591,
+    "prepMs": 367,
+    "bundleTokens": 337,
+    "commands": [],
+    "answer": "{\"file\":\"pricing.ts\",\"before\":\"  return Math.round(subtotalCents * 0.10);\",\"after\":\"  return Math.round(subtotalCents * 0.15);\"}",
+    "passed": true
+  },
+  {
+    "pair": 6,
+    "arm": "direct",
+    "model": "gpt-6-sol",
+    "usage": {
+      "input_tokens": 41841,
+      "cached_input_tokens": 39483,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 133,
+      "reasoning_output_tokens": 0
+    },
+    "estimatedApiUSD": 0.0139426,
+    "elapsedMs": 9816,
+    "prepMs": 0,
+    "commands": [
+      "/bin/zsh -lc \"rg -n '10%|0\\\\.10|10 / 100|discount' .\"",
+      "/bin/zsh -lc 'cat pricing.ts cartDiscount.ts'"
+    ],
+    "answer": "{\"file\":\"pricing.ts\",\"before\":\"  return Math.round(subtotalCents * 0.10);\",\"after\":\"  return Math.round(subtotalCents * 0.15);\"}",
+    "passed": true
+  },
+  {
+    "pair": 7,
+    "arm": "direct",
+    "model": "gpt-6-sol",
+    "usage": {
+      "input_tokens": 41787,
+      "cached_input_tokens": 39483,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 130,
+      "reasoning_output_tokens": 0
+    },
+    "estimatedApiUSD": 0.0138046,
+    "elapsedMs": 9441,
+    "prepMs": 0,
+    "commands": [
+      "/bin/zsh -lc \"rg -n '10%|0\\\\.10|10 / 100|discount' .\"",
+      "/bin/zsh -lc 'cat pricing.ts'"
+    ],
+    "answer": "{\"file\":\"pricing.ts\",\"before\":\"  return Math.round(subtotalCents * 0.10);\",\"after\":\"  return Math.round(subtotalCents * 0.15);\"}",
+    "passed": true
+  },
+  {
+    "pair": 7,
+    "arm": "excerpts",
+    "model": "gpt-6-sol",
+    "usage": {
+      "input_tokens": 14042,
+      "cached_input_tokens": 11904,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 44,
+      "reasoning_output_tokens": 0
+    },
+    "estimatedApiUSD": 0.0070968,
+    "elapsedMs": 6148,
+    "prepMs": 408,
+    "bundleTokens": 337,
+    "commands": [],
+    "answer": "{\"file\":\"pricing.ts\",\"before\":\"  return Math.round(subtotalCents * 0.10);\",\"after\":\"  return Math.round(subtotalCents * 0.15);\"}",
+    "passed": true
+  },
+  {
+    "pair": 8,
+    "arm": "excerpts",
+    "model": "gpt-6-sol",
+    "usage": {
+      "input_tokens": 14042,
+      "cached_input_tokens": 11904,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 44,
+      "reasoning_output_tokens": 0
+    },
+    "estimatedApiUSD": 0.0070968,
+    "elapsedMs": 6506,
+    "prepMs": 364,
+    "bundleTokens": 337,
+    "commands": [],
+    "answer": "{\"file\":\"pricing.ts\",\"before\":\"  return Math.round(subtotalCents * 0.10);\",\"after\":\"  return Math.round(subtotalCents * 0.15);\"}",
+    "passed": true
+  },
+  {
+    "pair": 8,
+    "arm": "direct",
+    "model": "gpt-6-sol",
+    "usage": {
+      "input_tokens": 41843,
+      "cached_input_tokens": 39483,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 137,
+      "reasoning_output_tokens": 0
+    },
+    "estimatedApiUSD": 0.0139866,
+    "elapsedMs": 10954,
+    "prepMs": 0,
+    "commands": [
+      "/bin/zsh -lc \"rg -n '10%|0\\\\.10|10 / 100|10/100|discount' .\"",
+      "/bin/zsh -lc 'cat pricing.ts cartDiscount.ts'"
+    ],
+    "answer": "{\"file\":\"pricing.ts\",\"before\":\"  return Math.round(subtotalCents * 0.10);\",\"after\":\"  return Math.round(subtotalCents * 0.15);\"}",
+    "passed": true
+  },
+  {
+    "pair": 9,
+    "arm": "direct",
+    "model": "gpt-6-sol",
+    "usage": {
+      "input_tokens": 41781,
+      "cached_input_tokens": 39479,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 130,
+      "reasoning_output_tokens": 0
+    },
+    "estimatedApiUSD": 0.0137998,
+    "elapsedMs": 9689,
+    "prepMs": 0,
+    "commands": [
+      "/bin/zsh -lc \"rg -n '10%|0\\\\.10|10 / 100|discount' .\"",
+      "/bin/zsh -lc 'cat pricing.ts'"
+    ],
+    "answer": "{\"file\":\"pricing.ts\",\"before\":\"  return Math.round(subtotalCents * 0.10);\",\"after\":\"  return Math.round(subtotalCents * 0.15);\"}",
+    "passed": true
+  },
+  {
+    "pair": 9,
+    "arm": "excerpts",
+    "model": "gpt-6-sol",
+    "usage": {
+      "input_tokens": 14044,
+      "cached_input_tokens": 11904,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 44,
+      "reasoning_output_tokens": 0
+    },
+    "estimatedApiUSD": 0.0071008,
+    "elapsedMs": 6137,
+    "prepMs": 386,
+    "bundleTokens": 337,
+    "commands": [],
+    "answer": "{\"file\":\"pricing.ts\",\"before\":\"  return Math.round(subtotalCents * 0.10);\",\"after\":\"  return Math.round(subtotalCents * 0.15);\"}",
+    "passed": true
+  },
+  {
+    "pair": 10,
+    "arm": "excerpts",
+    "model": "gpt-6-sol",
+    "usage": {
+      "input_tokens": 14042,
+      "cached_input_tokens": 11904,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 44,
+      "reasoning_output_tokens": 0
+    },
+    "estimatedApiUSD": 0.0070968,
+    "elapsedMs": 6874,
+    "prepMs": 358,
+    "bundleTokens": 337,
+    "commands": [],
+    "answer": "{\"file\":\"pricing.ts\",\"before\":\"  return Math.round(subtotalCents * 0.10);\",\"after\":\"  return Math.round(subtotalCents * 0.15);\"}",
+    "passed": true
+  },
+  {
+    "pair": 10,
+    "arm": "direct",
+    "model": "gpt-6-sol",
+    "usage": {
+      "input_tokens": 41882,
+      "cached_input_tokens": 39513,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 199,
+      "reasoning_output_tokens": 0
+    },
+    "estimatedApiUSD": 0.0146306,
+    "elapsedMs": 11583,
+    "prepMs": 0,
+    "commands": [
+      "/bin/zsh -lc \"rg -n '10%|0\\\\.10|\\\\b10\\\\b|discount' .\"",
+      "/bin/zsh -lc 'cat pricing.ts'"
+    ],
+    "answer": "{\"file\":\"pricing.ts\",\"before\":\"  return Math.round(subtotalCents * 0.10);\",\"after\":\"  return Math.round(subtotalCents * 0.15);\"}",
+    "passed": true
+  }
+]
