@@ -170,6 +170,8 @@ return a nonzero status. When a CI budget is set, the CLI checks it before writi
 <details>
 <summary>Compiler scoring, limitations, and benchmarks</summary>
 
+See the [date-fns issue #4148 regression](benchmarks/date-fns/README.md) for a real-world retrieval test and its cost trade-off.
+
 #### Task intent and scoring
 
 The compiler recognizes interface changes first, then testing, bug-fix, refactor, and explanation
@@ -178,9 +180,13 @@ intents, recognized intent words are dropped from the topic. Testing also drops 
 words such as `write`, `related`, and `unit`.
 
 - Each topic term adds **5** for a filename-stem match or a meaningful directory match, with the
-  filename taking precedence. A source match adds **1** independently. Common structural and
+  filename taking precedence. A source match adds **1**, up to **4** per file. This prevents a single
+  path hit plus common words in a long report from reaching the threshold alone. Common structural and
   fixture directories such as `src`, `fixtures`, and `test-repo` provide no directory points.
   Test directories identify test files and provide no directory points.
+- Matching preserves Unicode accents and normalizes equivalent spellings. When splitting
+  camel case would leave only short parts, the compiler keeps the compound (for example,
+  `deAT`). It can also match a single short path segment like `de-AT` or `de_AT`.
 - Testing, bug-fix, refactor, and explanation add **5** to implementation files whose paths
   match every topic term. Testing adds **10** to a conventional test file whose path matches
   every topic term or which directly imports a qualifying implementation file. Conventional

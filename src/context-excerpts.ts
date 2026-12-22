@@ -1,3 +1,4 @@
+import { taskWords as words } from "./task-words.js";
 import ts from "typescript-parser";
 import type { ContextExcerpt } from "./types.js";
 
@@ -69,10 +70,6 @@ function renderExcerpts(
   }
   keep(source.length);
   return excerpts;
-}
-
-function words(text: string): string[] {
-  return text.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().match(/[a-z0-9]+/g) ?? [];
 }
 
 export interface ExcerptResolution {

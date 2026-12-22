@@ -1,15 +1,16 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { taskWords } from "./task-words.js";
 import { analyzeCombinedContext } from "./context.js";
 import { resolveImport } from "./dependencies.js";
 import type { DependencyInfo, FileStat, ContextCompilerResult, ContextCandidate } from "./types.js";
 
 const STOP = new Set(["the","and","for","with","from","into","this","that","add","fix","update","implement","support","using","make","code","file","files","our","your","new"]);
 function words(value: string): string[] {
-  return [...new Set((value.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter(word => word.length >= 3 && !STOP.has(word)))];
+  return [...new Set(taskWords(value).filter(word => word.length >= 3 && !STOP.has(word)))];
 }
 function matches(value: string, term: string): boolean {
-  return words(value.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_./-]/g, " ")).includes(term);
+  return words(value).includes(term);
 }
 const INTERFACE_TERMS = ["interface", "api", "contract", "type"];
 const CHANGE_ACTION = /\b(change|modify|rename|update|refactor|alter|extend|remove)\b/i;
@@ -20,6 +21,7 @@ const INTENT_PATTERNS = {
   explanation: /\b(explain|describe|understand)\b/i,
 };
 const ROOT_SCORE = 10;
+const SOURCE_POINT_LIMIT = 4;
 const GENERATED_PENALTY = 5;
 const TEST_ACTION = /^(write|add|create|related|unit|integration|coverage)$/;
 const TEST_DIRECTORY = /^(?:__tests__|tests?|specs?)$/i;
@@ -36,9 +38,17 @@ function pathSignals(file: FileStat) {
   };
 }
 
+// A path segment such as en-GB can name the same identifier as enGB.
+// Only join short components, never arbitrary words or directory boundaries.
+function matchesSegment(segment: string, term: string): boolean {
+  return matches(segment, term) ||
+    (/^\p{L}{1,2}[-_]\p{L}{1,2}$/u.test(segment) &&
+      segment.replace(/[-_]/, "").toLowerCase() === term);
+}
+
 function pathMatch({ stem, directories }: ReturnType<typeof pathSignals>, term: string) {
-  if (matches(stem, term)) return "filename";
-  if (directories.some(directory => matches(directory, term))) return "directory";
+  if (matchesSegment(stem, term)) return "filename";
+  if (directories.some(directory => matchesSegment(directory, term))) return "directory";
   return undefined;
 }
 
@@ -73,7 +83,7 @@ async function relevantCallerImports(
 }
 
 export async function compileContext(task: string, root: string, files: FileStat[], graph: DependencyInfo[]): Promise<ContextCompilerResult> {
-  const terms = words(task.replace(/([a-z])([A-Z])/g, "$1 $2"));
+  const terms = words(task);
   if (!terms.length) throw new Error("--task requires meaningful keywords");
   const isInterfaceChange = terms.some(term => INTERFACE_TERMS.includes(term)) && CHANGE_ACTION.test(task);
   const intent = isInterfaceChange ? undefined
@@ -89,6 +99,8 @@ export async function compileContext(task: string, root: string, files: FileStat
     const { isTest } = signals;
     const candidate: ContextCandidate = { file: file.path, score: 0, reasons: [] };
     const { reasons } = candidate;
+    const sourceTerms = new Set(taskWords(source));
+    let sourcePoints = 0;
     let pathMatches = 0;
     for (const term of topic) {
       const location = pathMatch(signals, term);
@@ -97,7 +109,12 @@ export async function compileContext(task: string, root: string, files: FileStat
         candidate.score += 5;
         reasons.push(`${location}: ${term}`);
       }
-      if (matches(source, term)) { candidate.score += 1; reasons.push(`source: ${term}`); }
+      // Prose alone should not turn one broad directory hit into a root.
+      if (sourceTerms.has(term) && sourcePoints < SOURCE_POINT_LIMIT) {
+        sourcePoints++;
+        candidate.score++;
+        reasons.push(`source: ${term}`);
+      }
     }
     const matchesTopic = topic.length > 0 && pathMatches === topic.length;
     if (intent && !isTest && matchesTopic) {
