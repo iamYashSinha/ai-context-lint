@@ -38,12 +38,13 @@ function pathSignals(file: FileStat) {
   };
 }
 
-// A path segment such as en-GB can name the same identifier as enGB.
+// A path segment such as db-IO can name the same identifier as dbIO.
 // Only join short components, never arbitrary words or directory boundaries.
 function matchesSegment(segment: string, term: string): boolean {
-  return matches(segment, term) ||
-    (/^\p{L}{1,2}[-_]\p{L}{1,2}$/u.test(segment) &&
-      segment.replace(/[-_]/, "").toLowerCase() === term);
+  if (matches(segment, term)) return true;
+  const parts = segment.normalize("NFC").split(/[-_]/);
+  return parts.length > 1 && parts.every(part => /^[\p{L}\p{N}]{1,2}$/u.test(part)) &&
+    parts.join("").toLowerCase() === term;
 }
 
 function pathMatch({ stem, directories }: ReturnType<typeof pathSignals>, term: string) {

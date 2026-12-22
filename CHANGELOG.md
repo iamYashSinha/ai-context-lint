@@ -5,7 +5,6 @@ All notable changes to this project will be documented here.
 ## [Unreleased]
 
 - Preserve accented words and short compound identifiers in task matching. Match compact names against hyphenated or underscored path segments and cap source points at four per file.
-- Add an offline regression test and a pinned date-fns issue #4148 benchmark.
 
 ## [0.4.0] - 2026-12-21
 

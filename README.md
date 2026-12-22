@@ -170,8 +170,6 @@ return a nonzero status. When a CI budget is set, the CLI checks it before writi
 <details>
 <summary>Compiler scoring, limitations, and benchmarks</summary>
 
-See the [date-fns issue #4148 regression](benchmarks/date-fns/README.md) for a real-world retrieval test and its cost trade-off.
-
 #### Task intent and scoring
 
 The compiler recognizes interface changes first, then testing, bug-fix, refactor, and explanation
@@ -186,7 +184,8 @@ words such as `write`, `related`, and `unit`.
   Test directories identify test files and provide no directory points.
 - Matching preserves Unicode accents and normalizes equivalent spellings. When splitting
   camel case would leave only short parts, the compiler keeps the compound (for example,
-  `deAT`). It can also match a single short path segment like `de-AT` or `de_AT`.
+  `dbIO`). It can also match a single path segment made of short letter or number groups,
+  such as `db-io` or `ip_v4`. Separate directories never get joined.
 - Testing, bug-fix, refactor, and explanation add **5** to implementation files whose paths
   match every topic term. Testing adds **10** to a conventional test file whose path matches
   every topic term or which directly imports a qualifying implementation file. Conventional
