@@ -106,11 +106,16 @@ export function selectBudget(
   const requiredMissing = missing(selected);
   const requiredTokens = output.used;
   const exceeded = requiredTokens > limit;
+  const match = result.candidates.find(candidate => candidate.file === roots[0])?.symbol;
+  const suggestion = exceeded && match
+    ? `Inspect ${formatPath(roots[0])} at line ${match.line} (${match.kind} match).`
+    : undefined;
   if (exceeded) {
     selected = new Set();
     output = {
       used: 0,
-      markdown: `# Budget exceeded\n\n0/${limit} tokens used. Required context needs ${requiredTokens} tokens. All ${units.length} units omitted.\n`,
+      markdown: `# Budget exceeded\n\n0/${limit} tokens used. Required context needs ${requiredTokens} tokens. All ${units.length} units omitted.\n` +
+        (suggestion ? `\n${suggestion}\n` : ""),
     };
   } else if (selected.size < all.size) {
     const full = render(all);
@@ -138,6 +143,7 @@ export function selectBudget(
     if (expanded.used <= limit) output = expanded;
   }
   const budget: TaskBudget = {
+    suggestion,
     omittedTiedRoots: omittedTies(selected),
     unresolvedLocal: exceeded ? requiredMissing : missing(selected),
     limit, usedTokens: output.used, requiredTokens,

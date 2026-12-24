@@ -231,3 +231,17 @@ it("retains the cause of an atomic fallback on refusal", async () => {
   }));
   expect(result.comparison?.excerpts).toEqual([]);
 });
+
+it("points to a method on refusal without leaking source or cutting a dependency cycle", async () => {
+  await writeFile(join(root, "core.js"), "const dep = require('./dep');\nclass Ledger {\n  post() { return dep.secret }\n}\nmodule.exports = Ledger;");
+  await writeFile(join(root, "dep.js"), "require('./core'); module.exports = { secret: 42 };");
+  const render = await prepare("Fix ledger.post");
+  const full = await render(1000);
+  expect(full.budget.includedFiles).toContain("dep.js");
+  expect(full.budget.suggestion).toBeUndefined();
+  const short = await render(1);
+  expect(short.budget).toMatchObject({ status: "required-over-budget", usedTokens: 0, includedFiles: [] });
+  expect(short.budget.suggestion).toMatch(/core.js.*line 3 \(method match\)/);
+  expect(short.markdown).toContain(short.budget.suggestion);
+  expect(short.markdown).not.toContain("secret");
+});

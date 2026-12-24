@@ -1,4 +1,4 @@
-import ts from "typescript-parser";
+import { matchSymbol, taskSymbols } from "./task-symbols.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { taskWords } from "./task-words.js";
@@ -84,32 +84,8 @@ async function relevantCallerImports(
   return [...kept];
 }
 
-// Only promote code-shaped names or explicitly quoted identifiers. Ordinary
-// prose still needs the existing path and intent evidence.
-function namedSymbols(task: string) {
-  const names = task.match(/[\p{ID_Start}$_][\p{ID_Continue}$]*/gu) ?? [];
-  return new Set(names.filter(name => /[\p{Ll}\d]\p{Lu}|[_$]/u.test(name) ||
-    task.includes("`" + name + "`")));
-}
-
-function declaredSymbol(file: string, source: string, names: Set<string>) {
-  if (!/\.[cm]?[jt]sx?$/i.test(file) || ![...names].some(name => source.includes(name))) return;
-  const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
-  for (const statement of ast.statements) {
-    if (ts.isVariableStatement(statement)) {
-      for (const { name } of statement.declarationList.declarations) {
-        if (ts.isIdentifier(name) && names.has(name.text)) return name.text;
-      }
-    } else if (ts.isClassDeclaration(statement) || ts.isFunctionDeclaration(statement) ||
-      ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement) ||
-      ts.isEnumDeclaration(statement)) {
-      if (statement.name && names.has(statement.name.text)) return statement.name.text;
-    }
-  }
-}
-
 export async function compileContext(task: string, root: string, files: FileStat[], graph: DependencyInfo[]): Promise<ContextCompilerResult> {
-  const names = namedSymbols(task);
+  const symbols = taskSymbols(task);
   const terms = words(task);
   if (!terms.length) throw new Error("--task requires meaningful keywords");
   const isInterfaceChange = terms.some(term => INTERFACE_TERMS.includes(term)) && CHANGE_ACTION.test(task);
@@ -143,17 +119,31 @@ export async function compileContext(task: string, root: string, files: FileStat
         reasons.push(`source: ${term}`);
       }
     }
-    const declaration = !isTest && declaredSymbol(file.path, source, names);
-    if (declaration) {
-      candidate.score += 2 * ROOT_SCORE;
-      reasons.push(`exact declaration: ${declaration}`);
-    }
+    const symbol = !isTest && matchSymbol(file.path, source, symbols, topic,
+      topic.filter(term => matchesSegment(signals.stem, term)));
+    if (symbol) candidate.symbol = symbol;
     const matchesTopic = topic.length > 0 && pathMatches === topic.length;
     if (intent && !isTest && matchesTopic) {
       candidate.score += 5;
       reasons.push(`intent: ${intent} (implementation path matches topic)`);
     }
     scored.push({ candidate, isTest, matchesTopic, isGenerated: file.isGenerated });
+  }
+
+  // Preserve standalone mutable declarations. Only discount a competing
+  // local flag when a matching implementation uses the same property.
+  const properties = new Set(scored.flatMap(({ candidate: { symbol } }) =>
+    symbol?.kind === "property" ? [symbol.name] : []));
+  for (const { candidate } of scored) {
+    const { symbol } = candidate;
+    if (!symbol) continue;
+    if (symbol.kind === "local-variable" && !properties.has(symbol.name)) {
+      symbol.kind = "declaration";
+      symbol.points = 20;
+    }
+    candidate.score += symbol.points;
+    candidate.reasons.push(symbol.kind === "declaration" ? `exact declaration: ${symbol.name}`
+      : `${symbol.kind}: ${symbol.name}`);
   }
 
   const implementationRoots = new Set(scored

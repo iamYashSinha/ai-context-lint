@@ -4,6 +4,11 @@ All notable changes to this project will be documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- Task ranking recognizes qualified class methods, exported function parameters and class property uses. A competing local flag gets less weight. JSON includes the strongest symbol match and its line.
+- When required context exceeds the budget, the CLI, JSON and Markdown point to the matched symbol location when available. Refusals still export no source.
+
 ## [0.5.0] - 2026-12-24
 
 ### Added
