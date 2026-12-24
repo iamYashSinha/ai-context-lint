@@ -4,6 +4,8 @@
 
 For the subsequent single-issue experiment, see [10 paired Luxon trials with method focus](LUXON.md).
 
+For the three-way follow-up, see [ten new Luxon rounds with a navigation guide](NAVIGATION.md).
+
 ## Did prepared context help the agent?
 
 Budgeted excerpts and direct prompting each passed **8 of 10** issues on the first attempt.
