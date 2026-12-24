@@ -18,6 +18,7 @@ export interface DependencyInfo {
   file: string;
   imports: string[];
   importedBy: string[];
+  unresolvedLocal?: string[];
 }
 export interface ContextAnalysis {
   file: string;
@@ -60,6 +61,7 @@ export interface ContextExcerpt {
   source: string;
 }
 export interface TaskBudget {
+  unresolvedLocal: { path: string; specifier: string }[];
   limit: number;
   usedTokens: number;
   requiredTokens: number;

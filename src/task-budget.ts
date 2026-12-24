@@ -1,5 +1,5 @@
 import { estimateTokens } from "./tokenizer.js";
-import type { ContextCompilerResult, TaskBudget } from "./types.js";
+import type { ContextCompilerResult, DependencyInfo, TaskBudget } from "./types.js";
 
 export interface BudgetUnit {
   id: string;
@@ -23,7 +23,7 @@ function measure(body: string, limit: number, omitted: number, detail = "") {
 
 export function selectBudget(
   result: ContextCompilerResult, units: BudgetUnit[], taskBlock: string, limit: number, atomic: boolean,
-  formatPath: (name: string) => string,
+  formatPath: (name: string) => string, graph: DependencyInfo[],
 ) {
   const byId = new Map(units.map(unit => [unit.id, unit]));
   const scores = new Map(result.candidates.map(c => [c.file, c.score]));
@@ -50,8 +50,17 @@ export function selectBudget(
     return ids;
   }
 
+  const unresolved = graph.flatMap(node => (node.unresolvedLocal ?? []).map(specifier =>
+    ({ path: node.file, specifier })));
+  function missing(ids: Set<string>) {
+    return unresolved.filter(edge => byPath.get(edge.path)?.some(id => ids.has(id)));
+  }
+
   function render(ids: Set<string>, detail = "") {
     const blocks = units.filter(unit => ids.has(unit.id)).map(unit => unit.markdown);
+    const edges = missing(ids);
+    if (edges.length) blocks.unshift("Incomplete local dependencies: " +
+      edges.map(edge => formatPath(edge.path) + " → " + formatPath(edge.specifier)).join(", "));
     if (!units.length) blocks.push("No source files matched this task.");
     return measure([taskBlock, ...blocks].join("\n\n"), limit, units.length - ids.size, detail);
   }
@@ -60,6 +69,7 @@ export function selectBudget(
   const all = new Set(byId.keys());
   let selected = atomic || !roots.length ? all : extend(new Set(), roots[0]);
   let output = render(selected);
+  const requiredMissing = missing(selected);
   const requiredTokens = output.used;
   const exceeded = requiredTokens > limit;
   if (exceeded) {
@@ -94,6 +104,7 @@ export function selectBudget(
     if (expanded.used <= limit) output = expanded;
   }
   const budget: TaskBudget = {
+    unresolvedLocal: exceeded ? requiredMissing : missing(selected),
     limit, usedTokens: output.used, requiredTokens,
     status: exceeded ? "required-over-budget" : "fits",
     requiredRoot: roots[0] ?? null,

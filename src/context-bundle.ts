@@ -95,7 +95,7 @@ async function buildContextBundle(
       markdown: heading + "\n" + fencedBlock(sources.get(file)!, language),
       prerequisiteIds: (imports.get(file) ?? []).filter(dep => sources.has(dep)),
     }));
-    const { markdown, budget: usage } = selectBudget(result, units, taskBlock, budget.limit, false, inlineCode);
+    const { markdown, budget: usage } = selectBudget(result, units, taskBlock, budget.limit, false, inlineCode, budget.graph);
     return { markdown, budget: usage };
   }
   const { byFile, resolution } = extract(sources, result.rootFiles ?? result.selectedFiles, result.task);
@@ -123,7 +123,7 @@ async function buildContextBundle(
         fencedBlock(e.source, languages.get(e.path)!),
     }));
     const output = selectBudget(result, units, taskBlock, budget.limit,
-      resolution === "whole-file-fallback", inlineCode);
+      resolution === "whole-file-fallback", inlineCode, budget.graph);
     return { markdown: output.markdown, budget: output.budget, comparison: {
       resolution, excerpts: excerpts.filter(e => output.selected.has(e.id)),
       estimatedTokens: output.budget.usedTokens, wholeFileEstimatedTokens: estimateTokens(wholeMarkdown),
