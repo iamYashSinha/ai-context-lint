@@ -29,13 +29,20 @@ const TEST_DIRECTORY = /^(?:__tests__|tests?|specs?)$/i;
 const TEST_FILENAME = /(?:[._-](?:test|spec)$|^(?:test|spec)[_-])/i;
 const GENERIC_DIRECTORY = /^(?:src|source|lib|packages?|apps?|fixtures?|__fixtures__|(?:test|fixture)[_-](?:repo|project|workspace)s?)$/i;
 
+export function isTestPath(file: string) {
+  const segments = file.split(/[\\/]/);
+  const name = segments.pop()!;
+  return TEST_FILENAME.test(path.basename(name, path.extname(name))) ||
+    segments.some(segment => TEST_DIRECTORY.test(segment));
+}
+
 function pathSignals(file: FileStat) {
   const segments = file.path.split(/[\\/]/);
   const stem = path.basename(segments.pop()!, file.extension);
   return {
     stem,
     directories: segments.filter(segment => !GENERIC_DIRECTORY.test(segment) && !TEST_DIRECTORY.test(segment)),
-    isTest: TEST_FILENAME.test(stem) || segments.some(segment => TEST_DIRECTORY.test(segment)),
+    isTest: isTestPath(file.path),
   };
 }
 

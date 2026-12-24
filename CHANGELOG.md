@@ -6,7 +6,7 @@ All notable changes to this project will be documented here.
 
 ### Added
 
-- Experimental `--focus-method` for `--task` with `--excerpts --budget`. Follow one qualified class method up to four local calls deep. Markdown marks the trace as partial and JSON reports call sites that were skipped.
+- Experimental `--focus-method` for `--task` with `--excerpts --budget`. Follow one qualified class method up to four local calls deep. Markdown marks the trace as partial and JSON reports call sites that were skipped. Spare budget can include up to three matching test examples.
 
 ### Changed
 

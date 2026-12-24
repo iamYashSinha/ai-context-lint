@@ -270,3 +270,29 @@ it("exports a clearly marked method trace as one unit and refuses one token belo
   expect(short.status).toBe(1);
   expect(JSON.parse(short.stdout).excerptBundle.excerpts).toEqual([]);
 }, 20000);
+
+it("adds bounded test examples only after the complete method trace fits", async () => {
+  await writeFile(join(root, "receipt.ts"), "export class Receipt { static parse(value: string) { return value; } }");
+  await writeFile(join(root, "receipt.test.ts"), Array.from({ length: 5 }, (_, i) =>
+    `it("accepts currency ${i}", () => expect(Receipt.parse("USD")).toBe("USD"));`).join("\n"));
+  const files = await scanRepository(root);
+  const graph = await buildDependencyGraph(root, files);
+  const result = await compileContext("Fix Receipt.parse currency", root, files, graph);
+  const render = (limit: number) => renderBudgetBundle(root, result, graph, limit, true, true);
+  const full = await render(999);
+  expect(full.budget.includedFiles).toContain("receipt.test.ts");
+  expect(full.comparison?.excerpts.filter(e => e.path === "receipt.test.ts")).toHaveLength(3);
+  expect(full.markdown).toContain("accepts currency 2");
+  expect(full.markdown).not.toContain("accepts currency 3");
+  expect(estimateTokens(full.markdown)).toBe(full.budget.usedTokens);
+  const minimum = full.budget.requiredTokens;
+  expect(minimum).toBeLessThan(full.budget.usedTokens);
+  const tight = await render(minimum);
+  expect(tight.budget.status).toBe("fits");
+  expect(tight.budget.includedFiles).toEqual(["receipt.ts"]);
+  expect(tight.markdown).not.toContain("Related test examples");
+  expect(tight.markdown).toContain("static parse");
+  const short = await render(minimum - 1);
+  expect(short.budget.status).toBe("required-over-budget");
+  expect(short.comparison?.excerpts).toEqual([]);
+});

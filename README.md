@@ -133,6 +133,15 @@ The class name is case-insensitive, the method name is exact, and missing or
 ambiguous targets fail. The trace fits as a unit or exports no source.
 Ordinary `--excerpts` behavior stays unchanged.
 
+Once the trace fits, spare budget can include up to three existing `test(...)` or
+`it(...)` examples. The compiler looks for a direct call like `Receipt.parse(...)`
+and task terms in the title or body. It considers 32 ranked JS/TS test files
+outside the selected import graph, skips examples over 1,800 characters and tries
+the six highest-scoring matches. Receiver names can collide, and aliased or
+instance calls may be missed. These examples are unverified source snippets.
+Review them before sharing. JSON marks them with `reason: "Related test example"`.
+`requiredTokens` covers the trace alone and `usedTokens` includes any examples.
+
 **This is partial context.** Imports, types, fields, callbacks, runtime dispatch
 and side effects can be missing. A `fits` result only describes the size of the
 trace. With `--json`, look for `excerptBundle.resolution` equal to `method-focus`.
@@ -326,6 +335,7 @@ report / CI
 | `context.ts`      | Walks transitive dependencies and calculates combined context           |
 | `context-compiler.ts` | Scores task candidates and expands the selected context |
 | `task-symbols.ts` | Finds declaration, method, parameter and property evidence for ranking |
+| `method-tests.ts` | Ranks optional examples that call the requested method |
 | `method-context.ts` | Traces a bounded set of local calls from a named method |
 | `context-excerpts.ts` | Traces local declarations and records fallback diagnostics |
 | `task-budget.ts` | Selects prerequisite groups and measures the rendered Markdown |
