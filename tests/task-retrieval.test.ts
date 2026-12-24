@@ -64,3 +64,25 @@ it("keeps repeated prose from promoting a weak directory match", async () => {
   expect(result.rootFiles).toEqual(["billing/refunds.ts"]);
   expect(result.candidates.find(c => c.file === "billing/notes.ts")?.score).toBe(9);
 });
+
+it("ranks exact declarations above filename decoys, comments and test copies", async () => {
+  const files = {
+    "src/types.ts": "export class CartItem {}",
+    "CartItem.ts": "// CartItem",
+    "docs.ts": 'export const text = "class CartItem {}";',
+    "tests/stub.ts": "export class CartItem {}",
+    "other/types.ts": "export const CartItem = 2;",
+  };
+  const result = await retrieve("Explain CartItem", files);
+  expect(result.rootFiles?.slice(0, 2)).toEqual(["other/types.ts", "src/types.ts"]);
+  expect(result.candidates.filter(c => c.reasons.includes("exact declaration: CartItem"))
+    .map(c => c.file)).toEqual(["other/types.ts", "src/types.ts"]);
+  expect((await retrieve("Fix quantity validation in CartItem", files)).rootFiles)
+    .toEqual(["other/types.ts", "src/types.ts", "CartItem.ts"]);
+});
+
+it("does not promote ordinary prose without explicit identifier quoting", async () => {
+  const files = { "types.ts": "export function calculate() {}" };
+  expect((await retrieve("Explain calculate", files)).rootFiles).toEqual([]);
+  expect((await retrieve("Explain `calculate`", files)).rootFiles).toEqual(["types.ts"]);
+});

@@ -10,6 +10,8 @@ All notable changes to this project will be documented here.
 
 ### Changed
 
+- Reward exact JS/TS declarations in task retrieval, including generic filenames. (#63)
+
 - Prefer public entry points on score ties and identify omitted tied roots. (#61)
 
 - Return a distinct no-match result for budget requests without usable source. (#60)
