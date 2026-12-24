@@ -4,6 +4,10 @@ All notable changes to this project will be documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Experimental `--focus-method` for `--task` with `--excerpts --budget`. Follow one qualified class method up to four local calls deep. Markdown marks the trace as partial and JSON reports call sites that were skipped.
+
 ### Changed
 
 - Task ranking recognizes qualified class methods, exported function parameters and class property uses. A competing local flag gets less weight. JSON includes the strongest symbol match and its line.

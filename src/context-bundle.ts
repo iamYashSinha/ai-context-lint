@@ -98,7 +98,7 @@ async function buildContextBundle(
     const { markdown, budget: usage } = selectBudget(result, units, taskBlock, budget.limit, false, inlineCode, budget.graph);
     return { markdown, budget: usage };
   }
-  const { byFile, resolution, diagnostics } = extract(sources, result.rootFiles ?? result.selectedFiles, result.task);
+  const { byFile, resolution, diagnostics, methodRoot } = extract(sources, result.rootFiles ?? result.selectedFiles, result.task);
   for (const { file, heading, explanation, language } of entries) {
     const fileExcerpts = byFile.get(file) ?? [];
     if (!fileExcerpts.length) continue;
@@ -119,11 +119,17 @@ async function buildContextBundle(
     const languages = new Map(entries.map(entry => [entry.file, entry.language]));
     const units = excerpts.map(e => ({
       id: e.id, path: e.path, hasSource: Boolean(e.source.trim()), prerequisiteIds: e.prerequisiteIds,
-      markdown: `### ${inlineCode(e.path)} L${e.startLine}-${e.endLine}\n` +
+      markdown: `### ${inlineCode(e.path)} L${e.startLine}-${e.endLine}${e.owner ? " · " + inlineCode(e.owner) : ""}\n` +
         fencedBlock(e.source, languages.get(e.path)!),
     }));
-    const output = selectBudget(result, units, taskBlock, budget.limit,
-      resolution === "whole-file-fallback", inlineCode, budget.graph);
+    const prompt = resolution === "method-focus"
+      ? `Partial method context (up to 4 calls deep). ${diagnostics.length} call sites not followed. Imports, state and other dependencies may be missing.\n\n${taskBlock}`
+      : taskBlock;
+    // Helpers may also be lexical candidates. Only the requested method is a
+    // starting point for this view, and its entire trace must fit together.
+    const output = selectBudget(methodRoot ? { ...result, rootFiles: [methodRoot] } : result, units, prompt, budget.limit,
+      resolution === "whole-file-fallback" || resolution === "method-focus", inlineCode, budget.graph,
+      resolution === "method-focus");
     return { markdown: output.markdown, budget: output.budget, comparison: {
       diagnostics, resolution, excerpts: excerpts.filter(e => output.selected.has(e.id)),
       estimatedTokens: output.budget.usedTokens, wholeFileEstimatedTokens: estimateTokens(wholeMarkdown),
@@ -151,8 +157,9 @@ export async function writeContextBundle(destination: string, root: string, resu
 }
 
 export async function renderBudgetBundle(
-  root: string, result: ContextCompilerResult, graph: DependencyInfo[], limit: number, excerpts: boolean,
+  root: string, result: ContextCompilerResult, graph: DependencyInfo[], limit: number, excerpts: boolean, focusMethod = false,
 ) {
   const extract = excerpts ? (await import("./context-excerpts.js")).resolveContextExcerpts : undefined;
-  return buildContextBundle(root, result, extract, { limit, graph });
+  return buildContextBundle(root, result, extract && ((sources, roots, task) =>
+    extract(sources, roots, task, focusMethod)), { limit, graph });
 }

@@ -117,6 +117,28 @@ Follow links with a visited set to handle cycles. Treat whole-file fallback as o
 Static named and default imports from Node built-ins and package-shaped names stop
 at the import. Local aliases can look like packages. See [#6](https://github.com/iamYashSinha/ai-context-lint/issues/6).
 
+### Follow one method (experimental, unreleased)
+
+When ordinary excerpts pull in a large dependency tree, try naming one method
+on a top-level JS or TS class. From a source checkout, build with `npm run build`
+and replace the sample path with the repository you want to inspect.
+
+```bash
+node dist/cli.js /path/to/luxon --task "Fix DateTime.fromFormat accepting invalid 12-hour values" --excerpts --focus-method --budget 16000 --output focus.md
+```
+
+This reading aid follows local calls and constructors up to four calls deep.
+It uses the TypeScript checker to follow aliases and static namespace calls.
+The class name is case-insensitive, the method name is exact, and missing or
+ambiguous targets fail. The trace fits as a unit or exports no source.
+Ordinary `--excerpts` behavior stays unchanged.
+
+**This is partial context.** Imports, types, fields, callbacks, runtime dispatch
+and side effects can be missing. A `fits` result only describes the size of the
+trace. With `--json`, look for `excerptBundle.resolution` equal to `method-focus`.
+Inspect `diagnostics` for call sites that hit the depth limit or lacked a unique
+local implementation. [See the two measured examples](./benchmarks/real-issues/README.md#focused-method-replay).
+
 ## From task to Markdown
 
 ```bash
@@ -304,6 +326,7 @@ report / CI
 | `context.ts`      | Walks transitive dependencies and calculates combined context           |
 | `context-compiler.ts` | Scores task candidates and expands the selected context |
 | `task-symbols.ts` | Finds declaration, method, parameter and property evidence for ranking |
+| `method-context.ts` | Traces a bounded set of local calls from a named method |
 | `context-excerpts.ts` | Traces local declarations and records fallback diagnostics |
 | `task-budget.ts` | Selects prerequisite groups and measures the rendered Markdown |
 | `context-bundle.ts` | Writes the selected context as Markdown |

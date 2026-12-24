@@ -245,3 +245,28 @@ it("points to a method on refusal without leaking source or cutting a dependency
   expect(short.markdown).toContain(short.budget.suggestion);
   expect(short.markdown).not.toContain("secret");
 });
+
+it("exports a clearly marked method trace as one unit and refuses one token below its size", async () => {
+  await writeFile(join(root, "receipt.js"), `import * as helpers from "./helpers.js";
+    export class Receipt { static parse() { return helpers.read(); } print() { return helpers.print(); } }`);
+  await writeFile(join(root, "helpers.js"), `export function read() { return 1; }
+    export function print() { return "unrelated"; }`);
+  const args = ["--task", "Fix Receipt.parse", "--excerpts", "--json", "--budget"];
+  const before = JSON.parse(cli(...args, "999").stdout);
+  expect(before.excerptBundle.resolution).toBe("whole-file-fallback");
+  expect(cli("--focus-method").stderr).toContain("requires --excerpts and --budget");
+  const path = join(root, "focused.md");
+  const report: Report = JSON.parse(cli("--focus-method", ...args, "999", "--output", path).stdout);
+  const markdown = await readFile(path, "utf8");
+  expect(markdown).toContain("Partial method context");
+  expect(markdown).toContain("function read");
+  expect(markdown).not.toContain("unrelated");
+  expect(report.excerptBundle?.resolution).toBe("method-focus");
+  expect(report.budget!.usedTokens).toBe(estimateTokens(markdown));
+  const size = report.budget!.usedTokens;
+  const exact = cli("--focus-method", ...args, String(size));
+  expect(JSON.parse(exact.stdout).budget.status).toBe("fits");
+  const short = cli("--focus-method", ...args, String(size - 1));
+  expect(short.status).toBe(1);
+  expect(JSON.parse(short.stdout).excerptBundle.excerpts).toEqual([]);
+}, 20000);
