@@ -1,3 +1,4 @@
+import ts from "typescript-parser";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { taskWords } from "./task-words.js";
@@ -83,7 +84,32 @@ async function relevantCallerImports(
   return [...kept];
 }
 
+// Only promote code-shaped names or explicitly quoted identifiers. Ordinary
+// prose still needs the existing path and intent evidence.
+function namedSymbols(task: string) {
+  const names = task.match(/[\p{ID_Start}$_][\p{ID_Continue}$]*/gu) ?? [];
+  return new Set(names.filter(name => /[\p{Ll}\d]\p{Lu}|[_$]/u.test(name) ||
+    task.includes("`" + name + "`")));
+}
+
+function declaredSymbol(file: string, source: string, names: Set<string>) {
+  if (!/\.[cm]?[jt]sx?$/i.test(file) || ![...names].some(name => source.includes(name))) return;
+  const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
+  for (const statement of ast.statements) {
+    if (ts.isVariableStatement(statement)) {
+      for (const { name } of statement.declarationList.declarations) {
+        if (ts.isIdentifier(name) && names.has(name.text)) return name.text;
+      }
+    } else if (ts.isClassDeclaration(statement) || ts.isFunctionDeclaration(statement) ||
+      ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement) ||
+      ts.isEnumDeclaration(statement)) {
+      if (statement.name && names.has(statement.name.text)) return statement.name.text;
+    }
+  }
+}
+
 export async function compileContext(task: string, root: string, files: FileStat[], graph: DependencyInfo[]): Promise<ContextCompilerResult> {
+  const names = namedSymbols(task);
   const terms = words(task);
   if (!terms.length) throw new Error("--task requires meaningful keywords");
   const isInterfaceChange = terms.some(term => INTERFACE_TERMS.includes(term)) && CHANGE_ACTION.test(task);
@@ -116,6 +142,11 @@ export async function compileContext(task: string, root: string, files: FileStat
         candidate.score++;
         reasons.push(`source: ${term}`);
       }
+    }
+    const declaration = !isTest && declaredSymbol(file.path, source, names);
+    if (declaration) {
+      candidate.score += 2 * ROOT_SCORE;
+      reasons.push(`exact declaration: ${declaration}`);
     }
     const matchesTopic = topic.length > 0 && pathMatches === topic.length;
     if (intent && !isTest && matchesTopic) {

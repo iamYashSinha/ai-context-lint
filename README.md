@@ -110,6 +110,8 @@ If no starting file has non-empty source, budget mode exits **2** with `no-match
 
 Ties use path heuristics. Tests, helper directories and internal paths rank lower. A partial coverage warning means at least one equally ranked starting file was dropped. See `budget.omittedTiedRoots` for their names.
 
+Use a compound identifier such as `CheckoutTotal` or wrap a simple name in backticks. A matching top-level JS/TS declaration outside test paths adds 20 points once per file. Comments and references receive no declaration bonus. Multiple definitions can still match.
+
 [Checkout and payment measurements](tests/fixtures/budget/README.md)
 
 For regular use, run `npm install -g ai-context-lint`, then use `ai-context-lint` directly.

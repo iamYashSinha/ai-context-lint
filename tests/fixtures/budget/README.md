@@ -2,8 +2,8 @@
 
 Measured on 24 December 2026 with Node 22.23.3. Counts use the complete Markdown
 encoded with `o200k_base`. The baseline is the published ai-context-lint@0.3.0 CLI.
-The previous excerpt mode is commit 8e7e726. Without a budget, all three excerpt
-outputs were byte-identical to that commit.
+The previous excerpt mode is commit 8e7e726. At the initial budget implementation, all three unbudgeted excerpt
+outputs matched that commit. With #63 the unbudgeted payment bundle is 913 tokens because the ranking explanation now names the matching declaration. The compact output remains 623.
 
 | Task | v0.3.0 whole | Previous excerpts | Excerpts at 999 | Excerpts at 300 |
 |---|---:|---:|---:|---:|
