@@ -67,6 +67,45 @@ For whole-file fallback, prerequisites are unknown. Treat the bundle as a single
 Markdown includes the source, line ranges and reasons. Savings depend on whether
 the remaining files contain removable declarations.
 
+#### Task token budgets (experimental)
+
+Use `--budget` with `--task` to limit the rendered Markdown. Try the checkout example
+from a source checkout, using a new output filename each time.
+
+```sh
+npm run dev -- tests/fixtures/checkout --task "Change checkout total" --excerpts --budget 300 --output checkout.md
+```
+
+Budget mode uses compact headings instead of repeating the selection rationale. With
+`--excerpts` it works on source spans and their prerequisite links. Without that flag,
+it uses whole files and their known imports within the task context. Omitting
+`--budget` preserves the original output.
+
+1. Rank starting files by score, breaking ties by ascending path (UTF-16 code units).
+   Require the first file and its transitive prerequisites. Keep a whole-file fallback
+   bundle together when prerequisites are unknown.
+2. Try the remaining starting files in order, skipping groups that do not fit.
+   Shared prerequisites appear once. This is a greedy heuristic. It cannot guarantee
+   an optimal selection or detect all runtime dependencies.
+3. Count the complete Markdown using `o200k_base`, including the task, token counter,
+   omission summary, paths, code fences, source and whitespace. The limit applies to
+   the bundle, not JSON diagnostics or a model's total usage.
+
+The limit accepts non-negative safe integers. If required context exceeds it, the
+command exits with status 1 and returns no partial source. An explicit `--output`
+then writes a **diagnostic only**. This diagnostic is outside the budget and may
+exceed a very small limit. Check the exit status before passing the file to an agent.
+
+With `--json`, inspect `budget.status` (`fits` or `required-over-budget`), `limit`,
+`usedTokens`, `requiredTokens`, `requiredRoot`, `includedFiles` and `omitted` inside
+`budget`. The Markdown lists the omitted count and up to three paths if space permits.
+JSON lists every omitted file or excerpt ID with a reason. The compiler and source
+diagnostics still describe the original task selection. `excerptBundle.excerpts`
+reflects the exported spans. The independent `--ci --max-tokens` source check runs
+before budgeting.
+
+[Checkout and payment measurements](tests/fixtures/budget/README.md)
+
 For regular use, run `npm install -g ai-context-lint`, then use `ai-context-lint` directly.
 Pass a directory path in place of `.` to scan another repository.
 

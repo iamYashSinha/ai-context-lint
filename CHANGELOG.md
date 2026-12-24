@@ -4,6 +4,10 @@ All notable changes to this project will be documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Opt-in `--task --budget <tokens>` for whole files or excerpts. Count rendered Markdown, preserve known prerequisites and report omissions or an infeasible limit.
+
 ### Changed
 
 - Experimental `--excerpts` now keeps local wildcard and namespace modules and their dependencies intact while trimming independent code. JSON reports `selective-fallback` and marks affected excerpts with `wholeFileFallback: true`. Unbounded cases still keep the entire selection.

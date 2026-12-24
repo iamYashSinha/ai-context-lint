@@ -46,6 +46,20 @@ export function printReport(report: Report): void {
   console.log(`Repository:      ${path.basename(report.root)}`);
   if (report.contextCompiler) {
     console.log(`Task:            ${report.contextCompiler.task}`);
+    if (report.budget) {
+      const { status, usedTokens, limit, requiredRoot, requiredTokens, includedFiles, omitted } = report.budget;
+      console.log(`Markdown budget: ${usedTokens}/${limit} estimated tokens`);
+      if (requiredRoot) console.log(`Highest-ranked file: ${requiredRoot}`);
+      if (status === "required-over-budget") {
+        console.log(`Budget exceeded. Required context needs ${requiredTokens} tokens. No source exported.`);
+      } else {
+        console.log(`Included files: ${includedFiles.length}`);
+        for (const file of includedFiles) console.log(`  ${file}`);
+      }
+      console.log(`Omitted to fit budget: ${omitted.length}`);
+      for (const unit of omitted) console.log(`  ${unit.id} (${unit.reason})`);
+      return;
+    }
     console.log("Candidate ranking");
     for (const candidate of report.contextCompiler.candidates) {
       console.log(`  ${candidate.score}  ${candidate.file} (${candidate.reasons.join(", ")})`);

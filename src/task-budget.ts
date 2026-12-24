@@ -1,0 +1,106 @@
+import { estimateTokens } from "./tokenizer.js";
+import type { ContextCompilerResult, TaskBudget } from "./types.js";
+
+export interface BudgetUnit {
+  id: string;
+  path: string;
+  markdown: string;
+  prerequisiteIds: string[];
+}
+
+// Include the counter itself. A change in digit count can change the encoded length.
+function measure(body: string, limit: number, omitted: number, detail = "") {
+  let used = 0;
+  for (let i = 0; i < 8; i++) {
+    const note = omitted ? `${omitted} omitted to fit budget` : "none omitted";
+    const markdown = `# Task context\n\n${used}/${limit} tokens · ${note}${detail}\n\n${body}\n`;
+    const measured = estimateTokens(markdown);
+    if (measured === used) return { markdown, used };
+    used = measured;
+  }
+  throw new Error("Could not stabilize the Markdown token count");
+}
+
+export function selectBudget(
+  result: ContextCompilerResult, units: BudgetUnit[], taskBlock: string, limit: number, atomic: boolean,
+  formatPath: (name: string) => string,
+) {
+  const byId = new Map(units.map(unit => [unit.id, unit]));
+  const scores = new Map(result.candidates.map(c => [c.file, c.score]));
+  const roots = [...new Set(result.rootFiles ?? result.selectedFiles)].sort((a, b) =>
+    (scores.get(b) ?? 0) - (scores.get(a) ?? 0) || (a < b ? -1 : a > b ? 1 : 0));
+  const byPath = new Map<string, string[]>();
+  for (const unit of units) {
+    const ids = byPath.get(unit.path) ?? [];
+    ids.push(unit.id);
+    byPath.set(unit.path, ids);
+  }
+
+  function extend(selected: Set<string>, root: string) {
+    const ids = new Set(selected);
+    const stack = [...(byPath.get(root) ?? [])];
+    while (stack.length) {
+      const id = stack.pop()!;
+      if (ids.has(id)) continue;
+      const unit = byId.get(id);
+      if (!unit) throw new Error(`Missing context prerequisite: ${id}`);
+      ids.add(id);
+      for (const dependency of unit.prerequisiteIds) stack.push(dependency);
+    }
+    return ids;
+  }
+
+  function render(ids: Set<string>, detail = "") {
+    const blocks = units.filter(unit => ids.has(unit.id)).map(unit => unit.markdown);
+    if (!units.length) blocks.push("No source files matched this task.");
+    return measure([taskBlock, ...blocks].join("\n\n"), limit, units.length - ids.size, detail);
+  }
+
+  // The highest-ranked root is mandatory. Unknown prerequisites bind the entire bundle.
+  const all = new Set(byId.keys());
+  let selected = atomic || !roots.length ? all : extend(new Set(), roots[0]);
+  let output = render(selected);
+  const requiredTokens = output.used;
+  const exceeded = requiredTokens > limit;
+  if (exceeded) {
+    selected = new Set();
+    output = {
+      used: 0,
+      markdown: `# Budget exceeded\n\n0/${limit} tokens used. Required context needs ${requiredTokens} tokens. All ${units.length} units omitted.\n`,
+    };
+  } else if (selected.size < all.size) {
+    const full = render(all);
+    if (full.used <= limit) {
+      selected = all;
+      output = full;
+    } else {
+      for (const root of roots.slice(1)) {
+        const trial = extend(selected, root);
+        if (trial.size === selected.size) continue;
+        const next = render(trial);
+        if (next.used <= limit) {
+          selected = trial;
+          output = next;
+        }
+      }
+    }
+  }
+  // Spend spare room on omission details only after selecting context.
+  const omitted = units.filter(u => !selected.has(u.id));
+  if (!exceeded && omitted.length) {
+    const names = [...new Set(omitted.map(u => u.path))];
+    const detail = names.slice(0, 3).map(formatPath).join(", ");
+    const expanded = render(selected, " — " + detail + (names.length > 3 ? " …" : ""));
+    if (expanded.used <= limit) output = expanded;
+  }
+  const budget: TaskBudget = {
+    limit, usedTokens: output.used, requiredTokens,
+    status: exceeded ? "required-over-budget" : "fits",
+    requiredRoot: roots[0] ?? null,
+    includedFiles: [...new Set(units.filter(u => selected.has(u.id)).map(u => u.path))],
+    omitted: omitted.map(u => ({
+      id: u.id, path: u.path, reason: exceeded ? "required-over-budget" : "budget-limit",
+    })),
+  };
+  return { markdown: output.markdown, budget, selected };
+}

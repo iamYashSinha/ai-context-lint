@@ -1,0 +1,14 @@
+import { discount } from "./pricing.js";
+
+export function checkoutTotalAudit(orders: number[]) {
+  return orders.map((subtotal, index) => {
+    const savings = discount(subtotal);
+    return {
+      order: index + 1,
+      original: subtotal,
+      discount: savings,
+      final: subtotal - savings,
+      eligible: savings > 0,
+    };
+  });
+}

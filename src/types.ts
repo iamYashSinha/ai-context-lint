@@ -59,7 +59,17 @@ export interface ContextExcerpt {
   reason: string;
   source: string;
 }
+export interface TaskBudget {
+  limit: number;
+  usedTokens: number;
+  requiredTokens: number;
+  requiredRoot: string | null;
+  status: "fits" | "required-over-budget";
+  includedFiles: string[];
+  omitted: { id: string; path: string; reason: "required-over-budget" | "budget-limit" }[];
+}
 export interface Report {
+  budget?: TaskBudget;
   root: string;
   files: FileStat[];
   totalBytes: number;

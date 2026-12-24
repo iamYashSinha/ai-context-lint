@@ -1,0 +1,144 @@
+import { spawnSync } from "node:child_process";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { renderBudgetBundle } from "../src/context-bundle.js";
+import { compileContext } from "../src/context-compiler.js";
+import { buildDependencyGraph } from "../src/dependencies.js";
+import { scanRepository } from "../src/scanner.js";
+import { estimateTokens } from "../src/tokenizer.js";
+import type { Report } from "../src/types.js";
+
+let root: string;
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), "task-budget-"));
+  await cp("tests/fixtures/checkout", root, { recursive: true });
+});
+afterEach(async () => { await rm(root, { recursive: true, force: true }); });
+
+const task = "Change checkout total";
+async function prepare(description = task) {
+  const files = await scanRepository(root);
+  const graph = await buildDependencyGraph(root, files);
+  const result = await compileContext(description, root, files, graph);
+  return (limit: number, excerpts = true) => renderBudgetBundle(root, result, graph, limit, excerpts);
+}
+
+it("counts the complete Markdown, fits exactly and refuses to cut the receipt chain", async () => {
+  const render = await prepare();
+  const sample = await render(300);
+  const count = estimateTokens(sample.markdown);
+  const exact = await render(count);
+  expect(exact.budget).toMatchObject({ status: "fits", usedTokens: count, requiredTokens: count, omitted: [] });
+  expect(exact.markdown).toContain(`${count}/${count} tokens`);
+  expect(estimateTokens(exact.markdown)).toBe(count);
+  expect(exact.markdown).toContain("giftReceipt");
+  expect(exact.markdown).not.toContain("quoteShipping");
+  const short = await render(count - 1);
+  expect(short.budget).toMatchObject({ status: "required-over-budget", usedTokens: 0, requiredTokens: count });
+  expect(short.comparison?.excerpts).toEqual([]);
+  expect(short.markdown).not.toContain("function");
+  expect(short.markdown).toContain("Budget exceeded");
+});
+
+it.each([true, false])("ranks tied roots by path and shares pricing once (excerpts=%s)", async excerpts => {
+  await cp("tests/fixtures/budget/CheckoutTotalAudit.ts.txt", join(root, "CheckoutTotalAudit.ts"));
+  const render = await prepare();
+  const full = await render(999, excerpts);
+  expect(full.budget?.omitted).toEqual([]);
+  expect(full.markdown.match(/function discount\(/g)).toHaveLength(1);
+  expect(full.markdown).toContain("function checkoutTotalAudit");
+  const tight = await render(full.budget!.requiredTokens + 25, excerpts);
+  expect(tight.budget?.requiredRoot).toBe("CheckoutTotal.ts");
+  expect(tight.budget?.omitted).toEqual([expect.objectContaining({
+    path: "CheckoutTotalAudit.ts", reason: "budget-limit",
+  })]);
+  expect(tight.markdown).toContain("CheckoutTotalAudit.ts");
+  expect(tight.markdown).not.toContain("function checkoutTotalAudit");
+  expect(tight.markdown).toContain("function discount");
+  expect(tight.markdown).toContain("giftReceipt");
+  expect(estimateTokens(tight.markdown)).toBe(tight.budget!.usedTokens);
+  expect(tight.budget!.usedTokens).toBeLessThanOrEqual(tight.budget!.limit);
+  expect(tight).toEqual(await render(tight.budget!.limit, excerpts));
+  if (excerpts) {
+    const kept = tight.comparison!.excerpts;
+    for (const e of kept) for (const id of e.prerequisiteIds) expect(kept.some(k => k.id === id)).toBe(true);
+  }
+});
+
+it("skips an oversized candidate and still considers smaller roots", async () => {
+  await writeFile(join(root, "CheckoutTotalB.ts"), 'export const checkoutTotalB = "' + "large ".repeat(500) + '";');
+  await writeFile(join(root, "CheckoutTotalC.ts"), "export const checkoutTotalC = 1;");
+  const output = await (await prepare())(300);
+  expect(output.budget?.includedFiles).toContain("CheckoutTotalC.ts");
+  expect(output.budget?.includedFiles).not.toContain("CheckoutTotalB.ts");
+  expect(estimateTokens(output.markdown)).toBeLessThanOrEqual(300);
+});
+
+it("keeps whole-bundle fallback atomic even when one root would fit", async () => {
+  await writeFile(join(root, "CheckoutTotalExtra.ts"), 'export const checkoutTotalExtra = () => import("./pricing.js");');
+  const render = await prepare();
+  const full = await render(999);
+  expect(full.comparison?.resolution).toBe("whole-file-fallback");
+  expect((await render(full.budget!.usedTokens - 1)).budget?.status).toBe("required-over-budget");
+});
+
+it("terminates on cycles and preserves the complete dependency group", async () => {
+  await writeFile(join(root, "AlphaBeta.ts"), 'import { b } from "./other.js"; export function a() { return b(); }');
+  await writeFile(join(root, "other.ts"), 'import { a } from "./AlphaBeta.js"; export function b() { return a(); }');
+  const render = await prepare("alpha beta");
+  for (const excerpts of [true, false]) {
+    expect((await render(300, excerpts)).budget?.includedFiles).toEqual(["AlphaBeta.ts", "other.ts"]);
+  }
+});
+
+it("treats an unmatched task as empty context", async () => {
+  const render = await prepare("quantum banana");
+  const output = await render(300);
+  expect(output.markdown).toContain("No source files matched");
+  expect(output.budget).toMatchObject({ status: "fits", requiredRoot: null, includedFiles: [] });
+});
+
+function cli(...args: string[]) {
+  return spawnSync(process.execPath, ["--import", "tsx", "src/cli.ts", root, ...args], { encoding: "utf8" });
+}
+
+it("exports exact usage, reports infeasibility and keeps CI independent", async () => {
+  const args = ["--task", task, "--json", "--excerpts", "--budget"];
+  const path = join(root, "context.md");
+  const result = cli(...args, "300", "--output", path);
+  expect(result.status).toBe(0);
+  const report: Report = JSON.parse(result.stdout);
+  expect(report.budget?.usedTokens).toBe(estimateTokens(await readFile(path, "utf8")));
+  expect(report.excerptBundle?.estimatedTokens).toBe(report.budget?.usedTokens);
+  expect(cli(...args, "300", "--output", path).stderr).toMatch(/EEXIST/);
+  const diagnostic = join(root, "failure.md");
+  const failure = cli(...args, "0", "--output", diagnostic);
+  expect(failure.status).toBe(1);
+  expect(await readFile(diagnostic, "utf8")).toContain("Budget exceeded");
+  const summary = cli("--task", task, "--excerpts", "--budget", "300");
+  expect(summary.stdout).toContain(`${report.budget!.usedTokens}/300`);
+  expect(summary.stdout).toContain("CheckoutTotal.ts");
+  expect(summary.stdout).not.toContain("Unique context:");
+  expect(JSON.parse(failure.stdout).budget.status).toBe("required-over-budget");
+  expect(cli(...args, "300", "--ci", "--max-tokens", "1").stderr).toContain("CI check failed");
+  expect(JSON.parse(cli("--task", task, "--json").stdout)).not.toHaveProperty("budget");
+}, 20000);
+
+it("rejects invalid limits and requires a task", () => {
+  expect(cli("--budget", "50").stderr).toContain("--budget requires --task");
+  for (const bad of ["-1", "2.5", "NaN", "9007199254740992"]) {
+    expect(cli("--task", task, "--budget", bad).stderr).toContain("non-negative safe integer");
+  }
+}, 15000);
+
+
+it("preserves exact Markdown accounting across token digit boundaries", async () => {
+  const render = await prepare();
+  for (const limit of [999, 1000, 1000000]) {
+    const { markdown, budget } = await render(limit);
+    expect(estimateTokens(markdown)).toBe(budget!.usedTokens);
+    expect(markdown).toContain(`${budget!.usedTokens}/${limit} tokens`);
+  }
+});
