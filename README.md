@@ -8,6 +8,8 @@ Estimate how much source context a repository or file brings into an AI coding t
 Give `ai-context-lint` a task description and it can select a starting set of files and
 export their source to a Markdown bundle you can review and give to your coding agent.
 
+[Documentation](https://ai-context-lint-docs.vercel.app/) · [CLI reference](https://ai-context-lint-docs.vercel.app/cli/) · [Changelog](https://github.com/iamYashSinha/ai-context-lint/blob/main/CHANGELOG.md)
+
 ## Quick start
 
 Requires **Node.js 22.12 or later**. Run these from your repository:
@@ -22,155 +24,95 @@ the task, repository-relative paths, selection reasons, and full source to `cont
 Choose a new file in an existing directory. Add `--json` to keep JSON on stdout while
 writing the bundle. `--task` and `--files` are mutually exclusive.
 
-To try the first experimental declaration excerpts from a source checkout:
+## Task budgets in v0.5.0
+
+How much code can you send to your assistant in 2,000 tokens? Replace the example
+task with a change in your repository. Use a fresh output path for each run.
 
 ```bash
-npm run dev -- test-repo --task "Change retry behavior in PaymentService" --excerpts --json --output retry-context.md
+npx ai-context-lint . --task "Change checkout total" --excerpts --budget 2000 --json --output checkout.md
 ```
 
-The excerpt pass starts from task-selected files and traces statically named local imports,
-type references, and named re-exports across the selected dependency files. The payment
-fixture follows `RetryPolicy` through `backoff.ts` to a delay helper and its options type in
-`timing.ts`. It omits an unrelated exported function from that dependency. TypeScript path aliases are tracked
-separately in issue #6.
+`--budget` limits the complete Markdown file, including headings, paths, code fences,
+the task and omission notes. Remove `--excerpts` to select whole files. Remove
+`--budget` to get the original detailed explanations. Both flags require `--task`.
 
-#### Selective fallback
+| Exit | JSON `budget.status` | What to do |
+| --- | --- | --- |
+| 0 | `fits` | Review the included code, omissions and unresolved imports before sharing. |
+| 1 | `required-over-budget` | Increase the limit to at least `budget.requiredTokens` or narrow the task. |
+| 2 | `no-matches` | Check the directory and try a filename or exact symbol name. |
 
-Try the checkout fixture from a source checkout. Use a new output filename on each run.
+These are budget outcomes. Other CLI errors can also exit 1. On either budget
+refusal, `--output` writes only a diagnostic, which can exceed a tiny limit.
+Check the exit code before passing the file to an agent. Review source for secrets.
 
-```sh
-npm run dev -- tests/fixtures/checkout --task "Change checkout total" --excerpts --json --output checkout.md
+The highest-ranked starting file and its known prerequisites must fit together.
+Ties favor public-looking paths, index files and shallower paths, then path order.
+The compiler tries each remaining group in rank order, skips groups that exceed the
+limit and counts shared dependencies once. This greedy selection can miss useful code.
+
+- Read `budget.usedTokens`, `requiredRoot`, `includedFiles` and `omitted` for the export.
+  `budget.omittedTiedRoots` identifies equally ranked alternatives that were dropped.
+- Check `budget.unresolvedLocal` for missing relative imports. A size fit cannot guarantee complete coverage.
+- `--ci --max-tokens` checks estimated source size **before** Markdown selection.
+  The Markdown limit does not cap model usage, tool calls or billing.
+
+## Try the checkout example
+
+From a [source checkout](https://github.com/iamYashSinha/ai-context-lint), run
+`npm ci` and `npm run build`. Then compare the same task three ways.
+
+```bash
+node dist/cli.js tests/fixtures/checkout --task "Change checkout total" --output whole.md
+node dist/cli.js tests/fixtures/checkout --task "Change checkout total" --excerpts --output excerpts.md
+node dist/cli.js tests/fixtures/checkout --task "Change checkout total" --excerpts --budget 300 --output compact.md
 ```
 
-Checkout calls a discount helper and prints a receipt. The receipt module re-exports
-everything from its template module with `export *`. The compiler keeps both receipt
-files intact. It can still drop shipping and price-history functions from pricing.
-The checkout fixture measured 581 estimated Markdown tokens with v0.4.1 excerpts,
-385 with selective fallback and 493 without excerpts. These totals include headings
-and explanations. They do not measure a coding agent's token usage.
+| Export | Estimated Markdown tokens | What changed |
+| --- | ---: | --- |
+| Whole files | 493 | All four files, including unrelated functions |
+| Excerpts | 385 | Keeps the receipt modules intact and trims unrelated pricing functions |
+| Excerpts with a 300-token budget | 220 | Same retained code with shorter headings and notes |
 
-The JSON field `excerptBundle.resolution` describes how the compiler handled the bundle.
+At 219 tokens the command refuses to cut the receipt dependency chain.
+[More measurements and reproduction steps](https://github.com/iamYashSinha/ai-context-lint/blob/main/tests/fixtures/budget/README.md)
 
-- `resolved` means normal declaration selection ran throughout.
-- `selective-fallback` means a local wildcard re-export, namespace re-export or
-  namespace import has a known target. Its module and transitive local dependencies
-  stay intact, including shared dependencies and type-only links. These excerpts have
-  `wholeFileFallback: true`. Other files still use normal declaration selection.
-- `whole-file-fallback` means the whole selection must stay together. This happens
-  when the fallback covers every file or when the compiler cannot safely bound a
-  reference, for example with dynamic imports, unresolved local imports or syntax errors.
+## How excerpts work
 
-JSON includes token counts for both Markdown bundles, an `id` and sorted direct
-`prerequisiteIds` for each excerpt. IDs identify source spans and are repeatable for
-identical input. Follow links with a visited set to handle cycles and shared dependencies.
-For whole-file fallback, prerequisites are unknown. Treat the bundle as a single unit.
-Markdown includes the source, line ranges and reasons. Savings depend on whether
-the remaining files contain removable declarations.
+For JS and TS, `--excerpts` follows named local references, types and re-exports.
+In the [payment example](https://github.com/iamYashSinha/ai-context-lint/tree/main/test-repo),
+`RetryPolicy` reaches a delay helper and its options through `backoff.ts`.
+An unrelated receipt formatter can be left out.
 
-#### Task token budgets (experimental)
-
-Use `--budget` with `--task` to limit the rendered Markdown. Try the checkout example
-from a source checkout, using a new output filename each time.
-
-```sh
-npm run dev -- tests/fixtures/checkout --task "Change checkout total" --excerpts --budget 300 --output checkout.md
+```bash
+node dist/cli.js test-repo --task "Change retry behavior in PaymentService" --excerpts --json --output retry.md
 ```
 
-Budget mode uses compact headings instead of repeating the selection rationale. With
-`--excerpts` it works on source spans and their prerequisite links. Without that flag,
-it uses whole files and their known imports within the task context. Omitting
-`--budget` preserves the original output.
+Read `excerptBundle.resolution` to see which code could be trimmed.
 
-1. Rank starting files by score, breaking ties in favor of public-looking paths, then index files, shallower paths and finally ascending path (UTF-16 code units).
-   Require the first file and its transitive prerequisites. Keep a whole-file fallback
-   bundle together when prerequisites are unknown.
-2. Try the remaining starting files in order, skipping groups that do not fit.
-   Shared prerequisites appear once. This is a greedy heuristic. It cannot guarantee
-   an optimal selection or detect all runtime dependencies.
-3. Count the complete Markdown using `o200k_base`, including the task, token counter,
-   omission summary, paths, code fences, source and whitespace. The limit applies to
-   the bundle, not JSON diagnostics or a model's total usage.
+- `resolved` means the compiler selected declarations normally.
+- `selective-fallback` keeps a known wildcard or namespace module and its local
+  dependencies intact. These excerpts carry `wholeFileFallback: true`.
+  Independent files can still be trimmed.
+- `whole-file-fallback` keeps the selection together when the dependency boundary
+  is unclear, for example with dynamic imports, missing local modules or syntax errors.
 
-The limit accepts non-negative safe integers. If required context exceeds it, the
-command exits with status 1 and returns no partial source. An explicit `--output`
-then writes a **diagnostic only**. This diagnostic is outside the budget and may
-exceed a very small limit. Check the exit status before passing the file to an agent.
-
-With `--json`, inspect `budget.status` (`fits`, `no-matches` or `required-over-budget`), `limit`,
-`usedTokens`, `requiredTokens`, `requiredRoot`, `includedFiles` and `omitted` inside
-`budget`. The Markdown lists the omitted count and up to three paths if space permits.
-JSON lists every omitted file or excerpt ID with a reason. The compiler and source
-diagnostics still describe the original task selection. `excerptBundle.excerpts`
-reflects the exported spans. The independent `--ci --max-tokens` source check runs
-before budgeting.
-
-The JS/TS graph follows static relative imports, re-exports and literal require calls. Budgeted Markdown warns about unresolved local imports. Check `budget.unresolvedLocal` for paths and specifiers, including when the required group exceeds the limit. A fit measures size only.
-
-If no starting file has non-empty source, budget mode exits **2** with `no-matches`, zero used tokens and a retry suggestion. Any output file contains only the diagnostic. Without a budget, the original exit behavior is unchanged.
-
-Ties use path heuristics. Tests, helper directories and internal paths rank lower. A partial coverage warning means at least one equally ranked starting file was dropped. See `budget.omittedTiedRoots` for their names.
-
-Use a compound identifier such as `CheckoutTotal` or wrap a simple name in backticks. A matching top-level JS/TS declaration outside test paths adds 20 points once per file. Comments and references receive no declaration bonus. Multiple definitions can still match.
-
-Inspect `excerptBundle.diagnostics` for the original selection, even if no excerpts fit. Entries identify the path, kind, reason and optional module specifier. Named and default imports from Node built-ins and package-shaped names retain the import without loading external code. Package-shaped aliases may be local in your build. Dynamic references and unresolved relative imports remain conservative.
-
-[Checkout and payment measurements](tests/fixtures/budget/README.md)
-
-For regular use, run `npm install -g ai-context-lint`, then use `ai-context-lint` directly.
-Pass a directory path in place of `.` to scan another repository.
+Each exported excerpt has an `id`, line range and direct `prerequisiteIds`.
+Follow links with a visited set to handle cycles. Treat whole-file fallback as one unit.
+`excerptBundle.diagnostics` identifies the affected paths and reasons even on refusal.
+Static named and default imports from Node built-ins and package-shaped names stop
+at the import. Local aliases can look like packages. See [#6](https://github.com/iamYashSinha/ai-context-lint/issues/6).
 
 ## From task to Markdown
 
-To reproduce the payment retry example, use the repository's [sample project](https://github.com/iamYashSinha/ai-context-lint/tree/main/test-repo).
-From a checkout, run `npm ci`, then:
-
 ```bash
-npm run context:bundle -- test-repo --task "Add retry support to the payment client"
+node dist/cli.js test-repo --task "Add retry support to the payment client" --output payment.md
 ```
 
-The shortcut writes to `context.md` by default. Append `--output demo-context.md` to choose
-another file. Here's an excerpt from the generated Markdown showing one of the three files:
-
-````markdown
-# Task context bundle
-
-## Task
-
-```text
-Add retry support to the payment client
-```
-
-## Source files
-
-### ` "src/payment/RetryPolicy.ts" `
-
-- Included in the compiler's selected files.
-- Compiler signals (score 11): ` "filename: retry" `, ` "source: retry" `, ` "directory: payment" `
-
-```ts
-export class RetryPolicy {
-  async execute<T>(operation: () => Promise<T>): Promise<T> {
-    return operation();
-  }
-}
-```
-````
-
-| File | Score | Why it enters the context |
-| --- | ---: | --- |
-| `PaymentClient.ts` | 12 | Its filename and source match `payment` and `client`. |
-| `RetryPolicy.ts` | 11 | Its filename and source match `retry`, and its directory matches `payment`. |
-| `HttpClient.ts` | 6 | `PaymentClient.ts` imports it, so it enters even below the starting-file cutoff of 10. |
-
-Look for **Task-specific context** in the report. This example includes **3 files and
-267 estimated source tokens**, including the HTTP client's 191 tokens. The separate
-repository diagnostics show what individual files can pull in through the full import graph.
-
-To see the report on its own, run `npm run build`, then:
-
-```bash
-node dist/cli.js test-repo --task "Add retry support to the payment client"
-```
+The sample selects `PaymentClient.ts` and `RetryPolicy.ts` with 12 points each.
+Following their imports adds `HttpClient.ts`, `backoff.ts` and `timing.ts`.
+The five files total **549 estimated source tokens** before Markdown formatting.
 
 ## How it works
 
@@ -196,7 +138,7 @@ your agent sends.
 
 **Context amplification** is the total estimated context tokens divided by the file's
 own tokens. In the sample repository, `PaymentService.ts` starts at 71 tokens and
-reaches 338 with its imports, or **4.76×** its own size. Shared dependencies count once
+reaches 620 with its imports, or **8.73×** its own size. Shared dependencies count once
 when analyzing multiple files.
 
 CI exits with status 1 if the budget is exceeded. Add this step to a GitHub Actions job
@@ -231,8 +173,8 @@ Token estimates use the `o200k_base` tokenizer. Actual usage depends on the mode
 
 ### Export behavior
 
-Markdown files use the same paths as `combinedContext.contextFiles`, sorted and deduplicated.
-If the task has no matches, the bundle includes the task and an empty-selection message.
+Unbudgeted whole-file exports use the same paths as `combinedContext.contextFiles`, sorted and deduplicated.
+Without a budget, if the task has no matches, the bundle includes the task and an empty-selection message.
 Output paths are relative to the current working directory. File errors go to stderr and
 return a nonzero status. When a CI budget is set, the CLI checks it before writing the bundle.
 
@@ -261,6 +203,9 @@ words such as `write`, `related`, and `unit`.
   match every topic term. Testing adds **10** to a conventional test file whose path matches
   every topic term or which directly imports a qualifying implementation file. Conventional
   tests include `*.test.*`, `*.spec.*`, `test_*`, `spec_*`, and files under `tests` or `__tests__`.
+- A matching top-level JS/TS declaration outside test paths adds **20** once per file.
+  Try an exact compound name such as `PaymentService` or wrap a simple identifier in
+  backticks. Comments and references receive no declaration bonus.
 - Generated files lose **5**, floored at zero. A score of **10** qualifies a file as a starting
   point for dependency expansion. Testing starts from implementation and related tests.
   Bug-fix, refactor, and explanation start from implementation. Import traversal from a
@@ -333,12 +278,16 @@ report / CI
 | `dependencies.ts` | Parses local imports into a directed dependency graph, including cycles |
 | `context.ts`      | Walks transitive dependencies and calculates combined context           |
 | `context-compiler.ts` | Scores task candidates and expands the selected context |
+| `context-excerpts.ts` | Traces local declarations and records fallback diagnostics |
+| `task-budget.ts` | Selects prerequisite groups and measures the rendered Markdown |
 | `context-bundle.ts` | Writes the selected context as Markdown |
 | `analyzer.ts`     | Emits issues for file size, generated noise, and context amplification  |
 | `reporter.ts`     | Produces the human-readable report                                      |
 | `cli.ts`          | Handles command-line options, JSON output, and CI checks                |
 
 Supported extensions include JavaScript/TypeScript, Python, Go, Rust, Java, C/C++, and several other common source types.
+
+The dependency graph follows static JS/TS relative imports, re-exports and literal `require` calls, including multiline imports and directory indexes. Other languages receive file-level estimates.
 
 Common generated and dependency directories such as `node_modules`, `dist`, `build`, `coverage`, and `vendor` are ignored.
 
