@@ -96,7 +96,7 @@ command exits with status 1 and returns no partial source. An explicit `--output
 then writes a **diagnostic only**. This diagnostic is outside the budget and may
 exceed a very small limit. Check the exit status before passing the file to an agent.
 
-With `--json`, inspect `budget.status` (`fits` or `required-over-budget`), `limit`,
+With `--json`, inspect `budget.status` (`fits`, `no-matches` or `required-over-budget`), `limit`,
 `usedTokens`, `requiredTokens`, `requiredRoot`, `includedFiles` and `omitted` inside
 `budget`. The Markdown lists the omitted count and up to three paths if space permits.
 JSON lists every omitted file or excerpt ID with a reason. The compiler and source
@@ -105,6 +105,8 @@ reflects the exported spans. The independent `--ci --max-tokens` source check ru
 before budgeting.
 
 The JS/TS graph follows static relative imports, re-exports and literal require calls. Budgeted Markdown warns about unresolved local imports. Check `budget.unresolvedLocal` for paths and specifiers, including when the required group exceeds the limit. A fit measures size only.
+
+If no starting file has non-empty source, budget mode exits **2** with `no-matches`, zero used tokens and a retry suggestion. Any output file contains only the diagnostic. Without a budget, the original exit behavior is unchanged.
 
 [Checkout and payment measurements](tests/fixtures/budget/README.md)
 

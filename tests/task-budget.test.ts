@@ -97,7 +97,7 @@ it("treats an unmatched task as empty context", async () => {
   const render = await prepare("quantum banana");
   const output = await render(300);
   expect(output.markdown).toContain("No source files matched");
-  expect(output.budget).toMatchObject({ status: "fits", requiredRoot: null, includedFiles: [] });
+  expect(output.budget).toMatchObject({ status: "no-matches", requiredRoot: null, includedFiles: [] });
 });
 
 function cli(...args: string[]) {
@@ -171,3 +171,20 @@ it("reports missing local dependencies even on refusal", async () => {
     if (limit) expect(result.markdown).toContain("Incomplete local dependencies");
   }
 });
+
+it.each([true, false])("distinguishes missing, empty and over-budget source (excerpts=%s)", async excerpts => {
+  const mode = excerpts ? ["--excerpts"] : [];
+  await writeFile(join(root, "AlphaBeta.ts"), "  \n");
+  for (const description of ["quantum banana", "alpha beta"]) {
+    const path = join(root, description + ".md");
+    const response = cli("--task", description, "--budget", "0", "--json", "--output", path, ...mode);
+    expect(response.status).toBe(2);
+    expect(JSON.parse(response.stdout).budget).toMatchObject({
+      status: "no-matches", usedTokens: 0, requiredRoot: null, includedFiles: [], suggestion: expect.stringContaining("Retry"),
+    });
+    expect(await readFile(path, "utf8")).toContain("Retry");
+  }
+  expect(cli("--task", "alpha beta", "--budget", "500", ...mode).stdout).toContain("No matching source");
+  expect(cli("--task", "quantum banana", ...mode).status).toBe(0);
+  expect(cli("--task", task, "--budget", "0", ...mode).status).toBe(1);
+}, 20000);

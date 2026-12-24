@@ -91,7 +91,7 @@ async function buildContextBundle(
     if (!budget) return { markdown: wholeMarkdown };
     const imports = new Map(budget.graph.map(node => [node.file, node.imports]));
     const units = entries.map(({ file, heading, language }) => ({
-      id: file, path: file,
+      id: file, path: file, hasSource: Boolean(sources.get(file)?.trim()),
       markdown: heading + "\n" + fencedBlock(sources.get(file)!, language),
       prerequisiteIds: (imports.get(file) ?? []).filter(dep => sources.has(dep)),
     }));
@@ -118,7 +118,7 @@ async function buildContextBundle(
   if (budget) {
     const languages = new Map(entries.map(entry => [entry.file, entry.language]));
     const units = excerpts.map(e => ({
-      id: e.id, path: e.path, prerequisiteIds: e.prerequisiteIds,
+      id: e.id, path: e.path, hasSource: Boolean(e.source.trim()), prerequisiteIds: e.prerequisiteIds,
       markdown: `### ${inlineCode(e.path)} L${e.startLine}-${e.endLine}\n` +
         fencedBlock(e.source, languages.get(e.path)!),
     }));

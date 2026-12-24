@@ -3,6 +3,7 @@ import type { ContextCompilerResult, DependencyInfo, TaskBudget } from "./types.
 
 export interface BudgetUnit {
   id: string;
+  hasSource: boolean;
   path: string;
   markdown: string;
   prerequisiteIds: string[];
@@ -27,8 +28,20 @@ export function selectBudget(
 ) {
   const byId = new Map(units.map(unit => [unit.id, unit]));
   const scores = new Map(result.candidates.map(c => [c.file, c.score]));
-  const roots = [...new Set(result.rootFiles ?? result.selectedFiles)].sort((a, b) =>
+  const populated = new Set(units.filter(unit => unit.hasSource).map(unit => unit.path));
+  const roots = [...new Set(result.rootFiles ?? result.selectedFiles)].filter(root => populated.has(root)).sort((a, b) =>
     (scores.get(b) ?? 0) - (scores.get(a) ?? 0) || (a < b ? -1 : a > b ? 1 : 0));
+  if (!roots.length) {
+    const suggestion = "Retry with a specific filename or identifier and check the scanned directory.";
+    const budget: TaskBudget = {
+      limit, usedTokens: 0, requiredTokens: 0, requiredRoot: null, status: "no-matches",
+      suggestion, includedFiles: [], omitted: [], unresolvedLocal: [],
+    };
+    return {
+      budget, selected: new Set<string>(),
+      markdown: `# No matching source\n\nNo source files matched this task with non-empty content. ${suggestion}\n`,
+    };
+  }
   const byPath = new Map<string, string[]>();
   for (const unit of units) {
     const ids = byPath.get(unit.path) ?? [];
@@ -61,13 +74,12 @@ export function selectBudget(
     const edges = missing(ids);
     if (edges.length) blocks.unshift("Incomplete local dependencies: " +
       edges.map(edge => formatPath(edge.path) + " → " + formatPath(edge.specifier)).join(", "));
-    if (!units.length) blocks.push("No source files matched this task.");
     return measure([taskBlock, ...blocks].join("\n\n"), limit, units.length - ids.size, detail);
   }
 
   // The highest-ranked root is mandatory. Unknown prerequisites bind the entire bundle.
   const all = new Set(byId.keys());
-  let selected = atomic || !roots.length ? all : extend(new Set(), roots[0]);
+  let selected = atomic ? all : extend(new Set(), roots[0]);
   let output = render(selected);
   const requiredMissing = missing(selected);
   const requiredTokens = output.used;
