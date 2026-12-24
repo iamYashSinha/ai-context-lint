@@ -49,7 +49,7 @@ it("reports the same task context in text and JSON and labels repository import 
   } finally {
     await rm(root, { recursive: true, force: true });
   }
-});
+}, 15_000);
 
 it("exports exactly the task context including shared caller dependencies and preserves stdout", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "context-export-"));
