@@ -110,3 +110,57 @@ could touch another file. We ran no new model sessions for this replay, so the c
 - [30 sessions](scores.csv) record order, outcome, timing, shell calls and usage. Group by `arm` and sum `tokens` and `usd`. Total tokens equal input plus output. Cached input is included in input. The `optimized` arm used v0.5.0.
 - [Control checks](controls.txt) list the issue number and the pre-fix and upstream results in order. Each digit represents one check, with 1 for pass and 0 for fail.
 - [60 offline results](retrieval.csv) cover two versions and three limits. Filter by version and limit, then count nonempty `included` cells for hits. The `expected` column lists upstream production files. The `used` column measures the Markdown bundle alone.
+
+## Focused method replay
+
+We tried the experimental `--focus-method` option on the two existing task titles
+that name a class method. We kept the [pre-fix snapshots and titles](tasks.json)
+and the 16,000-token limit. These are complete Markdown token counts, including
+headings, code fences and warnings. This offline comparison measures the original trace before optional test examples.
+
+| Issue | Standard excerpts required | Focused trace | Call sites skipped |
+|---|---:|---:|---:|
+| [Luxon #1625](https://github.com/moment/luxon/issues/1625) | 75,615 (refused) | 11,115 | 197 |
+| [node-semver #226](https://github.com/npm/node-semver/issues/226) | 5,583 | 1,482 | 15 |
+
+Luxon accepted `18:30 AM` as a 12-hour time. The normal export kept 23 files
+together because namespace imports reached the entire selection. It exported zero
+source at 16,000. We raised the limit to 99,999 separately to recount the full export.
+
+The original focused trace included 68 excerpts from 12 files. From `DateTime.fromFormat`,
+it followed `parseFromTokens`, `explainFromTokens`, `TokenParser.explainFromTokens`
+and finally `dateTimeFromMatches`. It retained the pre-fix hour conversion and
+the code that returns the parsing result, both changed by the [upstream patch](https://github.com/moment/luxon/commit/aeb07e37399b3d5ecbbb11b484ea844a6caf50c0).
+It left out unrelated formatting methods. Of the 197 skipped calls, 92 reached
+the four-call boundary and 105 had no unique supported local implementation.
+
+For node-semver the trace included the edited `inc` branch and the comparison
+helper. It omitted the file-level setup near where the upstream patch added a
+new helper. These traces are partial reading aids. They do not establish agent
+accuracy, cost savings or coverage on unseen tasks.
+
+To repeat from a built CLI checkout, point the command at the pinned Luxon
+snapshot. Run it again with `--focus-method` and a different output filename.
+Use the matching title and base revision in `tasks.json` for node-semver.
+
+```bash
+node dist/cli.js /path/to/luxon --task "Fix DateTime.fromFormat accepting invalid 12-hour values" --excerpts --budget 16000 --json --output standard.md
+node dist/cli.js /path/to/luxon --task "Fix DateTime.fromFormat accepting invalid 12-hour values" --excerpts --budget 16000 --focus-method --json --output focused.md
+```
+
+### Check compatibility before counting a success
+
+Our first pair passed the seven original checks in both sessions. The focused
+edit also rejected times such as `13:30` in `h:mm` without AM or PM. Upstream
+preserves that case. We added [a separate grader](check-luxon.mjs) that compares
+validity, hours and minutes for 150 inputs with and without a meridiem. Run it
+with Node 22+ against isolated, reviewed checkouts. It imports their JS directly.
+Use the fixed revision for Luxon #1625 in [tasks.json](tasks.json) as the reference.
+
+```bash
+node benchmarks/real-issues/check-luxon.mjs /path/to/candidate /path/to/fixed
+```
+
+The pre-fix checkout should score 4/7 and 102/150. The fixed checkout should
+score 7/7 and 150/150. Any mismatch exits with status 1. Keep these checks and
+the upstream checkout outside the agent workspace.

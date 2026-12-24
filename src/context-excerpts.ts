@@ -1,3 +1,4 @@
+import { traceMethod } from "./method-context.js";
 import { isBuiltin } from "node:module";
 import { taskWords as words } from "./task-words.js";
 import ts from "typescript-parser";
@@ -75,12 +76,13 @@ function renderExcerpts(
 
 export interface ExcerptResolution {
   resolution: ExcerptStatus;
+  methodRoot?: string;
   diagnostics: ResolutionDiagnostic[];
   byFile: Map<string, ContextExcerpt[]>;
 }
 
 export function resolveContextExcerpts(
-  sources: ReadonlyMap<string, string>, roots: readonly string[], task: string,
+  sources: ReadonlyMap<string, string>, roots: readonly string[], task: string, focusMethod = false,
 ): ExcerptResolution {
   const virtualPath = (file: string) => file.split("\\").join("/");
   const byVirtualPath = new Map([...sources.keys()].map(file => [virtualPath(file), file]));
@@ -116,6 +118,10 @@ export function resolveContextExcerpts(
   const program = ts.createProgram([...files.keys()].filter(file => supportedExtension.test(file)), options, host);
   const checker = program.getTypeChecker();
   const rootSet = new Set(roots.map(virtualPath));
+  if (focusMethod) {
+    if (program.getSyntacticDiagnostics().length) throw new Error("--focus-method cannot trace syntax errors. Use ordinary excerpts.");
+    return traceMethod(files, byVirtualPath, new Set([...rootSet].filter(file => supportedExtension.test(file))), task, checker);
+  }
   // Follow imports out of opaque modules, never backwards into their callers.
   const whole = new Map<ts.SourceFile, string>();
   const links = new Map<ts.Statement, ts.SourceFile>();

@@ -50,16 +50,17 @@ export interface ContextCompilerResult {
   rootFiles?: string[];
   context: CombinedContextAnalysis;
 }
-export type ExcerptStatus = "resolved" | "selective-fallback" | "whole-file-fallback";
+export type ExcerptStatus = "method-focus" | "resolved" | "selective-fallback" | "whole-file-fallback";
 
 export interface ResolutionDiagnostic {
   path: string;
-  kind: "builtin" | "package" | "missing-local" | "dynamic" | "unsupported" | "opaque" | "unresolved-symbol";
+  kind: "depth-limit" | "builtin" | "package" | "missing-local" | "dynamic" | "unsupported" | "opaque" | "unresolved-symbol";
   reason: string;
   specifier?: string;
 }
 
 export interface ContextExcerpt {
+  owner?: string;
   /** Marks the intact files in a selective-fallback bundle. */
   wholeFileFallback?: true;
   id: string;

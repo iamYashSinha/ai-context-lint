@@ -49,6 +49,10 @@ export function printReport(report: Report): void {
     if (report.budget) {
       const { status, usedTokens, limit, requiredRoot, requiredTokens, includedFiles, omitted } = report.budget;
       console.log(`Markdown budget: ${usedTokens}/${limit} estimated tokens`);
+      const focused = report.excerptBundle?.resolution === "method-focus";
+      if (focused) {
+        console.log(`Partial method context. ${report.excerptBundle?.diagnostics.length} call sites not followed.`);
+      }
       if (status === "no-matches") {
         console.log("No matching source.", report.budget.suggestion);
         return;
@@ -56,10 +60,10 @@ export function printReport(report: Report): void {
       for (const edge of report.budget.unresolvedLocal) {
         console.log("Unresolved local dependency:", JSON.stringify(edge));
       }
-      if (requiredRoot) console.log(`Highest-ranked file: ${requiredRoot}`);
+      if (requiredRoot) console.log(focused ? `Method file: ${requiredRoot}` : `Highest-ranked file: ${requiredRoot}`);
       if (status === "required-over-budget") {
         if (report.budget.suggestion) console.log(report.budget.suggestion);
-        for (const diagnostic of report.excerptBundle?.diagnostics ?? []) {
+        for (const diagnostic of focused ? [] : report.excerptBundle?.diagnostics ?? []) {
           console.log("Excerpt resolution:", JSON.stringify(diagnostic));
         }
         console.log(`Budget exceeded. Required context needs ${requiredTokens} tokens. No source exported.`);

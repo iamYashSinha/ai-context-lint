@@ -58,7 +58,7 @@ async function buildContextBundle(
   const sources = new Map<string, string>();
   const entries = [];
   const realRoot = await fs.realpath(root);
-  for (const file of files) {
+  async function readSource(file: string) {
     const absolute = path.resolve(root, file);
     if (path.isAbsolute(file) || !isWithin(root, absolute)) {
       throw new Error(`Source path is outside the repository: ${JSON.stringify(file)}`);
@@ -68,7 +68,10 @@ async function buildContextBundle(
       throw new Error(`Source path is outside the repository: ${JSON.stringify(file)}`);
     }
 
-    const source = await fs.readFile(sourcePath, "utf8");
+    return fs.readFile(sourcePath, "utf8");
+  }
+  for (const file of files) {
+    const source = await readSource(file);
     sources.set(file, source);
     const extension = path.extname(file).slice(1).toLowerCase();
     const language = /^[a-z0-9]+$/.test(extension)
@@ -98,7 +101,7 @@ async function buildContextBundle(
     const { markdown, budget: usage } = selectBudget(result, units, taskBlock, budget.limit, false, inlineCode, budget.graph);
     return { markdown, budget: usage };
   }
-  const { byFile, resolution, diagnostics } = extract(sources, result.rootFiles ?? result.selectedFiles, result.task);
+  const { byFile, resolution, diagnostics, methodRoot } = extract(sources, result.rootFiles ?? result.selectedFiles, result.task);
   for (const { file, heading, explanation, language } of entries) {
     const fileExcerpts = byFile.get(file) ?? [];
     if (!fileExcerpts.length) continue;
@@ -117,13 +120,39 @@ async function buildContextBundle(
   }
   if (budget) {
     const languages = new Map(entries.map(entry => [entry.file, entry.language]));
-    const units = excerpts.map(e => ({
+    const unit = (e: ContextExcerpt) => ({
       id: e.id, path: e.path, hasSource: Boolean(e.source.trim()), prerequisiteIds: e.prerequisiteIds,
-      markdown: `### ${inlineCode(e.path)} L${e.startLine}-${e.endLine}\n` +
-        fencedBlock(e.source, languages.get(e.path)!),
-    }));
-    const output = selectBudget(result, units, taskBlock, budget.limit,
-      resolution === "whole-file-fallback", inlineCode, budget.graph);
+      markdown: `### ${inlineCode(e.path)} L${e.startLine}-${e.endLine}${e.owner ? " · " + inlineCode(e.owner) : ""}\n` +
+        fencedBlock(e.source, languages.get(e.path) ?? path.extname(e.path).slice(1)),
+    });
+    const units = excerpts.map(unit);
+    const prompt = resolution === "method-focus"
+      ? `Partial method context (up to 4 calls deep). ${diagnostics.length} call sites not followed. Imports, state and other dependencies may be missing.\n\n${taskBlock}`
+      : taskBlock;
+    // Helpers may also be lexical candidates. Only the requested method is a
+    // starting point for this view, and its entire trace must fit together.
+    const selection = methodRoot ? { ...result, rootFiles: [methodRoot] } : result;
+    const render = (extra: ContextExcerpt[]) => selectBudget(selection,
+      [...units, ...extra.map(unit)], extra.length ? prompt +
+        "\n\nRelated test examples follow the trace. Check behavior both with and without optional inputs before widening a condition." : prompt,
+      budget.limit, resolution === "whole-file-fallback" || !!methodRoot, inlineCode, budget.graph, !!methodRoot);
+    let output = render([]);
+    if (methodRoot && output.budget.status === "fits") {
+      const { rankedExamples } = await import("./method-tests.js");
+      const examples = await rankedExamples(result.task, result.candidates, sources, readSource);
+      const chosen: ContextExcerpt[] = [];
+      const minimum = output.budget.requiredTokens;
+      for (const excerpt of examples) {
+        const trial = render([...chosen, excerpt]);
+        if (trial.budget.status !== "fits") continue;
+        chosen.push(excerpt);
+        output = trial;
+        if (chosen.length === 3) break;
+      }
+      // Examples spend spare capacity and never raise the required minimum.
+      output.budget.requiredTokens = minimum;
+      excerpts.push(...chosen);
+    }
     return { markdown: output.markdown, budget: output.budget, comparison: {
       diagnostics, resolution, excerpts: excerpts.filter(e => output.selected.has(e.id)),
       estimatedTokens: output.budget.usedTokens, wholeFileEstimatedTokens: estimateTokens(wholeMarkdown),
@@ -151,8 +180,9 @@ export async function writeContextBundle(destination: string, root: string, resu
 }
 
 export async function renderBudgetBundle(
-  root: string, result: ContextCompilerResult, graph: DependencyInfo[], limit: number, excerpts: boolean,
+  root: string, result: ContextCompilerResult, graph: DependencyInfo[], limit: number, excerpts: boolean, focusMethod = false,
 ) {
   const extract = excerpts ? (await import("./context-excerpts.js")).resolveContextExcerpts : undefined;
-  return buildContextBundle(root, result, extract, { limit, graph });
+  return buildContextBundle(root, result, extract && ((sources, roots, task) =>
+    extract(sources, roots, task, focusMethod)), { limit, graph });
 }

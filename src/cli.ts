@@ -27,8 +27,12 @@ program
   .option("--task <description>", "compile experimental task-specific context")
   .option("--budget <tokens>", "select task context within a Markdown token limit")
   .option("--excerpts", "include experimental declaration-level context for --task")
+  .option("--focus-method", "trace one Class.method up to four local calls deep with --excerpts --budget")
   .option("--output <path>", "write a Markdown context bundle for --task")
   .action(async (inputPath: string, options) => {
+    if (options.focusMethod && (!options.excerpts || options.budget === undefined)) {
+      throw new Error("--focus-method requires --excerpts and --budget");
+    }
     if (options.budget !== undefined) {
       if (!options.task) throw new Error("--budget requires --task");
       if (!/^\d+$/.test(options.budget) || !Number.isSafeInteger(Number(options.budget))) {
@@ -84,7 +88,7 @@ program
       }
     }
     const bundle = contextCompiler && options.budget !== undefined
-      ? await renderBudgetBundle(root, contextCompiler, dependencyGraph, Number(options.budget), options.excerpts)
+      ? await renderBudgetBundle(root, contextCompiler, dependencyGraph, Number(options.budget), options.excerpts, options.focusMethod)
       : options.excerpts && contextCompiler
         ? await renderExcerptBundle(root, contextCompiler)
         : undefined;

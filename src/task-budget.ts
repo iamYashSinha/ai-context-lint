@@ -10,10 +10,10 @@ export interface BudgetUnit {
 }
 
 // Include the counter itself. A change in digit count can change the encoded length.
-function measure(body: string, limit: number, omitted: number, detail = "") {
+function measure(body: string, limit: number, omitted: number, detail: string, partial: boolean) {
   let used = 0;
   for (let i = 0; i < 8; i++) {
-    const note = omitted ? `${omitted} omitted to fit budget` : "none omitted";
+    const note = partial ? "partial method trace" : omitted ? `${omitted} omitted to fit budget` : "none omitted";
     const markdown = `# Task context\n\n${used}/${limit} tokens · ${note}${detail}\n\n${body}\n`;
     const measured = estimateTokens(markdown);
     if (measured === used) return { markdown, used };
@@ -40,7 +40,7 @@ function comparePaths(a: string, b: string) {
 
 export function selectBudget(
   result: ContextCompilerResult, units: BudgetUnit[], taskBlock: string, limit: number, atomic: boolean,
-  formatPath: (name: string) => string, graph: DependencyInfo[],
+  formatPath: (name: string) => string, graph: DependencyInfo[], partial = false,
 ) {
   const byId = new Map(units.map(unit => [unit.id, unit]));
   const scores = new Map(result.candidates.map(c => [c.file, c.score]));
@@ -96,7 +96,7 @@ export function selectBudget(
     const edges = missing(ids);
     if (edges.length) blocks.unshift("Incomplete local dependencies: " +
       edges.map(edge => formatPath(edge.path) + " → " + formatPath(edge.specifier)).join(", "));
-    return measure([taskBlock, ...blocks].join("\n\n"), limit, units.length - ids.size, detail);
+    return measure([taskBlock, ...blocks].join("\n\n"), limit, units.length - ids.size, detail, partial);
   }
 
   // The highest-ranked root is mandatory. Unknown prerequisites bind the entire bundle.
