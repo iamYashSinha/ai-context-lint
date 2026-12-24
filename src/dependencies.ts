@@ -23,7 +23,7 @@ function localImports(file: string, content: string) {
   return imports;
 }
 
-const extensions = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"];
+const extensions = [".ts", ".tsx", ".d.ts", ".js", ".jsx", ".mjs", ".cjs"];
 
 export async function resolveImport(
   currentFile: string,

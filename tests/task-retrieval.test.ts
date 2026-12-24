@@ -86,3 +86,12 @@ it("does not promote ordinary prose without explicit identifier quoting", async 
   expect((await retrieve("Explain calculate", files)).rootFiles).toEqual([]);
   expect((await retrieve("Explain `calculate`", files)).rootFiles).toEqual(["types.ts"]);
 });
+
+it("includes the local declaration file behind a type-only JS specifier", async () => {
+  const result = await retrieve("Explain InvoiceTotal", {
+    "InvoiceTotal.ts": 'import type { Price } from "./types.js"; export type InvoiceTotal = Price;',
+    "types.d.ts": "export interface Price { amount: number }",
+  });
+  expect(result.selectedFiles).toContain("types.d.ts");
+  expect(result.markdown).toContain("interface Price");
+});
