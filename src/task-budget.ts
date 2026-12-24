@@ -22,6 +22,22 @@ function measure(body: string, limit: number, omitted: number, detail = "") {
   throw new Error("Could not stabilize the Markdown token count");
 }
 
+// For equal scores, favor a shallow public entry over tests and internal helpers.
+function tieRank(file: string) {
+  const segments = file.split(/[\\/]/);
+  const stem = segments.pop()!.replace(/\.[^.]+$/, "");
+  const auxiliary = segments.some(part => /^(?:_|tests?$|specs?$|internal$|helpers?$)/i.test(part)) ||
+    /(?:^|[._-])(?:test|spec)$/i.test(stem);
+  return [Number(auxiliary), Number(stem !== "index"), segments.length];
+}
+
+function comparePaths(a: string, b: string) {
+  const left = tieRank(a);
+  const right = tieRank(b);
+  return left[0] - right[0] || left[1] - right[1] || left[2] - right[2] ||
+    (a < b ? -1 : a > b ? 1 : 0);
+}
+
 export function selectBudget(
   result: ContextCompilerResult, units: BudgetUnit[], taskBlock: string, limit: number, atomic: boolean,
   formatPath: (name: string) => string, graph: DependencyInfo[],
@@ -30,12 +46,12 @@ export function selectBudget(
   const scores = new Map(result.candidates.map(c => [c.file, c.score]));
   const populated = new Set(units.filter(unit => unit.hasSource).map(unit => unit.path));
   const roots = [...new Set(result.rootFiles ?? result.selectedFiles)].filter(root => populated.has(root)).sort((a, b) =>
-    (scores.get(b) ?? 0) - (scores.get(a) ?? 0) || (a < b ? -1 : a > b ? 1 : 0));
+    (scores.get(b) ?? 0) - (scores.get(a) ?? 0) || comparePaths(a, b));
   if (!roots.length) {
     const suggestion = "Retry with a specific filename or identifier and check the scanned directory.";
     const budget: TaskBudget = {
       limit, usedTokens: 0, requiredTokens: 0, requiredRoot: null, status: "no-matches",
-      suggestion, includedFiles: [], omitted: [], unresolvedLocal: [],
+      suggestion, omittedTiedRoots: [], includedFiles: [], omitted: [], unresolvedLocal: [],
     };
     return {
       budget, selected: new Set<string>(),
@@ -69,8 +85,14 @@ export function selectBudget(
     return unresolved.filter(edge => byPath.get(edge.path)?.some(id => ids.has(id)));
   }
 
+  const tied = roots.slice(1).filter(root => scores.get(root) === scores.get(roots[0]));
+  function omittedTies(ids: Set<string>) {
+    return tied.filter(root => byPath.get(root)!.some(id => !ids.has(id)));
+  }
+
   function render(ids: Set<string>, detail = "") {
     const blocks = units.filter(unit => ids.has(unit.id)).map(unit => unit.markdown);
+    if (omittedTies(ids).length) detail = " · partial coverage (tied roots omitted)" + detail;
     const edges = missing(ids);
     if (edges.length) blocks.unshift("Incomplete local dependencies: " +
       edges.map(edge => formatPath(edge.path) + " → " + formatPath(edge.specifier)).join(", "));
@@ -116,6 +138,7 @@ export function selectBudget(
     if (expanded.used <= limit) output = expanded;
   }
   const budget: TaskBudget = {
+    omittedTiedRoots: omittedTies(selected),
     unresolvedLocal: exceeded ? requiredMissing : missing(selected),
     limit, usedTokens: output.used, requiredTokens,
     status: exceeded ? "required-over-budget" : "fits",

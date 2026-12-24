@@ -188,3 +188,20 @@ it.each([true, false])("distinguishes missing, empty and over-budget source (exc
   expect(cli("--task", "quantum banana", ...mode).status).toBe(0);
   expect(cli("--task", task, "--budget", "0", ...mode).status).toBe(1);
 }, 20000);
+
+it("prefers a public entry to tied tests and helpers and names omitted roots", async () => {
+  const { mkdir } = await import("node:fs/promises");
+  const paths = ["_lib/alphaBeta/index.ts", "alphaBeta/test.ts", "alphaBeta/index.ts"];
+  for (const file of paths) {
+    await mkdir(join(root, file, ".."), { recursive: true });
+    await writeFile(join(root, file), 'export const alphaBeta = "' + "text ".repeat(50) + '";');
+  }
+  const render = await prepare("alpha beta");
+  const tight = await render(150);
+  expect(tight.budget?.requiredRoot).toBe("alphaBeta/index.ts");
+  expect(tight.budget?.omittedTiedRoots.sort()).toEqual(paths.slice(0, 2).sort());
+  expect(tight.markdown).toContain("partial coverage");
+  expect(estimateTokens(tight.markdown)).toBeLessThanOrEqual(150);
+  expect((await render(999)).budget?.omittedTiedRoots).toEqual([]);
+  expect((await render(10)).budget?.status).toBe("required-over-budget");
+});

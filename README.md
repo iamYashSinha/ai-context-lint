@@ -81,7 +81,7 @@ Budget mode uses compact headings instead of repeating the selection rationale. 
 it uses whole files and their known imports within the task context. Omitting
 `--budget` preserves the original output.
 
-1. Rank starting files by score, breaking ties by ascending path (UTF-16 code units).
+1. Rank starting files by score, breaking ties in favor of public-looking paths, then index files, shallower paths and finally ascending path (UTF-16 code units).
    Require the first file and its transitive prerequisites. Keep a whole-file fallback
    bundle together when prerequisites are unknown.
 2. Try the remaining starting files in order, skipping groups that do not fit.
@@ -107,6 +107,8 @@ before budgeting.
 The JS/TS graph follows static relative imports, re-exports and literal require calls. Budgeted Markdown warns about unresolved local imports. Check `budget.unresolvedLocal` for paths and specifiers, including when the required group exceeds the limit. A fit measures size only.
 
 If no starting file has non-empty source, budget mode exits **2** with `no-matches`, zero used tokens and a retry suggestion. Any output file contains only the diagnostic. Without a budget, the original exit behavior is unchanged.
+
+Ties use path heuristics. Tests, helper directories and internal paths rank lower. A partial coverage warning means at least one equally ranked starting file was dropped. See `budget.omittedTiedRoots` for their names.
 
 [Checkout and payment measurements](tests/fixtures/budget/README.md)
 
