@@ -4,25 +4,22 @@ All notable changes to this project will be documented here.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-24
+
 ### Added
 
-- Opt-in `--task --budget <tokens>` for whole files or excerpts. Count rendered Markdown, preserve known prerequisites and report omissions or an infeasible limit.
+- Set a Markdown token limit with `--task --budget <tokens>`, with or without `--excerpts`. The highest-ranked starting file and its known prerequisites stay together. JSON reports usage, required tokens, included files and omissions ([#59](https://github.com/iamYashSinha/ai-context-lint/pull/59)).
+- Budget mode reports `fits` (exit 0), `required-over-budget` (exit 1) or `no-matches` (exit 2). A refusal emits no source. Check the exit code before sharing an output file (#60).
+- Inspect `excerptBundle.diagnostics` even when no source fits. Static named and default imports from built-ins and packages stop at the import boundary (#64).
 
 ### Changed
 
-- Link retained named imports to their declarations even when the original caller was trimmed. Resolve local declaration files (#62).
+- Selective fallback keeps known wildcard and namespace dependency groups intact while trimming independent code. Unbounded references still keep the entire selection together (#58).
+- Exact top-level JS/TS declarations can qualify a generic filename for selection. Budget ties favor public entry paths and report omitted tied roots (#61, #63).
 
-- Keep excerpt diagnostics on refusal and stop static symbol tracing at external bindings. (#64)
+### Fixed
 
-- Reward exact JS/TS declarations in task retrieval, including generic filenames. (#63)
-
-- Prefer public entry points on score ties and identify omitted tied roots. (#61)
-
-- Return a distinct no-match result for budget requests without usable source. (#60)
-
-- Follow multiline JS/TS imports, re-exports and relative directory indexes. Warn about missing local modules. (#62)
-
-- Experimental `--excerpts` now keeps local wildcard and namespace modules and their dependencies intact while trimming independent code. JSON reports `selective-fallback` and marks affected excerpts with `wholeFileFallback: true`. Unbounded cases still keep the entire selection.
+- Follow multiline imports, re-exports, relative directory indexes and declaration files. Keep retained bindings linked after trimming unused callers. Report unresolved local edges in budget mode (#62).
 
 ## [0.4.1] - 2026-12-22
 
