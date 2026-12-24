@@ -1,6 +1,7 @@
+import { isBuiltin } from "node:module";
 import { taskWords as words } from "./task-words.js";
 import ts from "typescript-parser";
-import type { ContextExcerpt, ExcerptStatus } from "./types.js";
+import type { ContextExcerpt, ExcerptStatus, ResolutionDiagnostic } from "./types.js";
 
 const supportingCode = "Kept imports and declarations as task context or supporting code.";
 const supportedExtension = /\.(?:[cm]?[jt]s|[jt]sx)$/i;
@@ -74,6 +75,7 @@ function renderExcerpts(
 
 export interface ExcerptResolution {
   resolution: ExcerptStatus;
+  diagnostics: ResolutionDiagnostic[];
   byFile: Map<string, ContextExcerpt[]>;
 }
 
@@ -85,7 +87,10 @@ export function resolveContextExcerpts(
   const files = new Map([...byVirtualPath].map(([name, file]) => [
     name, ts.createSourceFile(name, sources.get(file)!, ts.ScriptTarget.Latest, true),
   ]));
-  const wholeBundle = (reason: string): ExcerptResolution => ({
+  const diagnostics: ResolutionDiagnostic[] = [];
+  const external = new Set<ts.Statement>();
+  const wholeBundle = (path: string, kind: ResolutionDiagnostic["kind"], reason: string, specifier?: string): ExcerptResolution => ({
+    diagnostics: [...diagnostics, { path: byVirtualPath.get(path) ?? path, kind, reason, specifier }],
     resolution: "whole-file-fallback",
     byFile: new Map([...files].map(([name, ast]) => {
       const file = byVirtualPath.get(name)!;
@@ -132,10 +137,10 @@ export function resolveContextExcerpts(
 
   for (const [file, ast] of files) {
     if (!supportedExtension.test(file) || !ts.isExternalModule(ast) || program.getSyntacticDiagnostics(ast).length) {
-      return wholeBundle(`Kept whole files because ${file} is unsupported, is a script, or has syntax errors.`);
+      return wholeBundle(file, "unsupported", `Kept whole files because ${file} is unsupported, is a script, or has syntax errors.`);
     }
     if (usesDynamicReferences(ast)) {
-      return wholeBundle(`Kept whole files because ${file} uses eval, require, or a dynamic import.`);
+      return wholeBundle(file, "dynamic", `Kept whole files because ${file} uses eval, require, or a dynamic import.`);
     }
     const isRoot = rootSet.has(file);
     const unused = isRoot ? new Set(unrelatedFunctions(ast, task)) : undefined;
@@ -145,7 +150,17 @@ export function resolveContextExcerpts(
         const target = specifier && checker.getSymbolAtLocation(specifier)?.declarations?.find(ts.isSourceFile);
         if (target) links.set(statement, target);
         if (specifier && ts.isStringLiteral(specifier) && specifier.text.startsWith(".") && !target) {
-          return wholeBundle(`Kept whole files because ${specifier.text} could not be resolved from ${file}.`);
+          return wholeBundle(file, "missing-local", `Kept whole files because ${specifier.text} could not be resolved from ${file}.`, specifier.text);
+        }
+        // A static package binding ends at the import. Keep the statement, but
+        // never read third-party source or treat a missing relative file this way.
+        if (!target && specifier && ts.isStringLiteral(specifier) &&
+          (isBuiltin(specifier.text) || /^(?:@[\w.-]+\/)?[a-zA-Z0-9][\w.-]*(?:\/.*)?$/.test(specifier.text))) {
+          external.add(statement);
+          diagnostics.push({
+            path: byVirtualPath.get(file)!, kind: isBuiltin(specifier.text) ? "builtin" : "package",
+            specifier: specifier.text, reason: "External module source is outside the local graph.",
+          });
         }
         const bindings = ts.isImportDeclaration(statement) && statement.importClause?.namedBindings;
         const namespaceImport = bindings && ts.isNamespaceImport(bindings);
@@ -153,12 +168,15 @@ export function resolveContextExcerpts(
           (!statement.exportClause || !ts.isNamedExports(statement.exportClause));
         if (namespaceImport || wildcard) {
           const kind = namespaceImport ? "a namespace import" : "a wildcard or namespace re-export";
-          if (!target) return wholeBundle(`Kept whole files because ${file} uses ${kind} with no local target.`);
-          whole.set(ast, `Kept whole file because it uses ${kind}.`);
+          if (!target) return wholeBundle(file, "opaque", `Kept whole files because ${file} uses ${kind} with no local target.`);
+          const reason = `Kept whole file because it uses ${kind}.`;
+          diagnostics.push({ path: byVirtualPath.get(file)!, kind: "opaque", reason });
+          whole.set(ast, reason);
         }
         kept.add(statement);
-        // Local export lists are public entry points. Follow the bindings they name.
-        if (ts.isExportDeclaration(statement) && !specifier) pending.push(statement);
+        // The emitted statement still names its bindings even if the only
+        // consumer was trimmed. Link those names to their declarations too.
+        if (!namespaceImport && !wildcard) pending.push(statement);
       } else if (isRoot ? !unused?.has(statement) : !canOmitWhenUnreferenced(statement)) {
         keep(statement);
       }
@@ -177,10 +195,10 @@ export function resolveContextExcerpts(
     }
   }
   if (whole.size && whole.size === files.size) {
-    return wholeBundle("Kept whole files because wildcard or namespace references cover the entire selection.");
+    return wholeBundle(whole.keys().next().value!.fileName, "opaque", "Kept whole files because wildcard or namespace references cover the entire selection.");
   }
 
-  let unresolved: string | undefined;
+  let unresolved: ResolutionDiagnostic | undefined;
   function follow(node: ts.Node, from: ts.Statement): void {
     if (unresolved) return;
     if (ts.isIdentifier(node)) {
@@ -200,11 +218,14 @@ export function resolveContextExcerpts(
         }
         if (!(symbol.flags & ts.SymbolFlags.Alias)) break;
 
+        if (owners.length && owners.every(owner => external.has(owner))) break;
         aliases.add(symbol);
         // Follow one hop at a time so import and re-export statements remain prerequisites.
         symbol = checker.getImmediateAliasedSymbol(symbol);
         if (!symbol?.declarations?.length || aliases.has(symbol)) {
-          unresolved = `Kept whole files because the imported or re-exported name ${node.text} could not be resolved in ${node.getSourceFile().fileName}.`;
+          const path = node.getSourceFile().fileName;
+          unresolved = { path, kind: "unresolved-symbol",
+            reason: `Kept whole files because the imported or re-exported name ${node.text} could not be resolved in ${path}.` };
           return;
         }
         if (owners.length) consumers = owners;
@@ -213,7 +234,7 @@ export function resolveContextExcerpts(
     ts.forEachChild(node, child => follow(child, from));
   }
   for (let index = 0; index < pending.length && !unresolved; index++) follow(pending[index], pending[index]);
-  if (unresolved) return wholeBundle(unresolved);
+  if (unresolved) return wholeBundle(unresolved.path, unresolved.kind, unresolved.reason);
 
   // Import and re-export statements can execute supporting code in another module.
   for (const ast of files.values()) {
@@ -225,7 +246,7 @@ export function resolveContextExcerpts(
       const imported = checker.getSymbolAtLocation(statement.moduleSpecifier)?.valueDeclaration;
       if (!imported || !ts.isSourceFile(imported)) {
         if (bareImport) {
-          return wholeBundle(`Kept whole files because a side-effect import could not be resolved from ${ast.fileName}.`);
+          return wholeBundle(ast.fileName, "opaque", `Kept whole files because a side-effect import could not be resolved from ${ast.fileName}.`);
         }
         continue;
       }
@@ -282,7 +303,7 @@ export function resolveContextExcerpts(
   }
   for (const [excerpt, ids] of idsByExcerpt) excerpt.prerequisiteIds = [...ids].sort();
 
-  return { resolution: whole.size ? "selective-fallback" : "resolved", byFile };
+  return { diagnostics, resolution: whole.size ? "selective-fallback" : "resolved", byFile };
 }
 
 function canOmitWhenUnreferenced(statement: ts.Statement): boolean {

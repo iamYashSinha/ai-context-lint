@@ -18,6 +18,7 @@ export interface DependencyInfo {
   file: string;
   imports: string[];
   importedBy: string[];
+  unresolvedLocal?: string[];
 }
 export interface ContextAnalysis {
   file: string;
@@ -48,6 +49,13 @@ export interface ContextCompilerResult {
 }
 export type ExcerptStatus = "resolved" | "selective-fallback" | "whole-file-fallback";
 
+export interface ResolutionDiagnostic {
+  path: string;
+  kind: "builtin" | "package" | "missing-local" | "dynamic" | "unsupported" | "opaque" | "unresolved-symbol";
+  reason: string;
+  specifier?: string;
+}
+
 export interface ContextExcerpt {
   /** Marks the intact files in a selective-fallback bundle. */
   wholeFileFallback?: true;
@@ -59,7 +67,20 @@ export interface ContextExcerpt {
   reason: string;
   source: string;
 }
+export interface TaskBudget {
+  unresolvedLocal: { path: string; specifier: string }[];
+  limit: number;
+  usedTokens: number;
+  requiredTokens: number;
+  omittedTiedRoots: string[];
+  suggestion?: string;
+  requiredRoot: string | null;
+  status: "no-matches" | "fits" | "required-over-budget";
+  includedFiles: string[];
+  omitted: { id: string; path: string; reason: "required-over-budget" | "budget-limit" }[];
+}
 export interface Report {
+  budget?: TaskBudget;
   root: string;
   files: FileStat[];
   totalBytes: number;
@@ -71,6 +92,7 @@ export interface Report {
   contextCompiler?: ContextCompilerResult;
   excerptBundle?: {
     resolution: ExcerptStatus;
+    diagnostics: ResolutionDiagnostic[];
     excerpts: ContextExcerpt[];
     estimatedTokens: number;
     wholeFileEstimatedTokens: number;

@@ -67,6 +67,55 @@ For whole-file fallback, prerequisites are unknown. Treat the bundle as a single
 Markdown includes the source, line ranges and reasons. Savings depend on whether
 the remaining files contain removable declarations.
 
+#### Task token budgets (experimental)
+
+Use `--budget` with `--task` to limit the rendered Markdown. Try the checkout example
+from a source checkout, using a new output filename each time.
+
+```sh
+npm run dev -- tests/fixtures/checkout --task "Change checkout total" --excerpts --budget 300 --output checkout.md
+```
+
+Budget mode uses compact headings instead of repeating the selection rationale. With
+`--excerpts` it works on source spans and their prerequisite links. Without that flag,
+it uses whole files and their known imports within the task context. Omitting
+`--budget` preserves the original output.
+
+1. Rank starting files by score, breaking ties in favor of public-looking paths, then index files, shallower paths and finally ascending path (UTF-16 code units).
+   Require the first file and its transitive prerequisites. Keep a whole-file fallback
+   bundle together when prerequisites are unknown.
+2. Try the remaining starting files in order, skipping groups that do not fit.
+   Shared prerequisites appear once. This is a greedy heuristic. It cannot guarantee
+   an optimal selection or detect all runtime dependencies.
+3. Count the complete Markdown using `o200k_base`, including the task, token counter,
+   omission summary, paths, code fences, source and whitespace. The limit applies to
+   the bundle, not JSON diagnostics or a model's total usage.
+
+The limit accepts non-negative safe integers. If required context exceeds it, the
+command exits with status 1 and returns no partial source. An explicit `--output`
+then writes a **diagnostic only**. This diagnostic is outside the budget and may
+exceed a very small limit. Check the exit status before passing the file to an agent.
+
+With `--json`, inspect `budget.status` (`fits`, `no-matches` or `required-over-budget`), `limit`,
+`usedTokens`, `requiredTokens`, `requiredRoot`, `includedFiles` and `omitted` inside
+`budget`. The Markdown lists the omitted count and up to three paths if space permits.
+JSON lists every omitted file or excerpt ID with a reason. The compiler and source
+diagnostics still describe the original task selection. `excerptBundle.excerpts`
+reflects the exported spans. The independent `--ci --max-tokens` source check runs
+before budgeting.
+
+The JS/TS graph follows static relative imports, re-exports and literal require calls. Budgeted Markdown warns about unresolved local imports. Check `budget.unresolvedLocal` for paths and specifiers, including when the required group exceeds the limit. A fit measures size only.
+
+If no starting file has non-empty source, budget mode exits **2** with `no-matches`, zero used tokens and a retry suggestion. Any output file contains only the diagnostic. Without a budget, the original exit behavior is unchanged.
+
+Ties use path heuristics. Tests, helper directories and internal paths rank lower. A partial coverage warning means at least one equally ranked starting file was dropped. See `budget.omittedTiedRoots` for their names.
+
+Use a compound identifier such as `CheckoutTotal` or wrap a simple name in backticks. A matching top-level JS/TS declaration outside test paths adds 20 points once per file. Comments and references receive no declaration bonus. Multiple definitions can still match.
+
+Inspect `excerptBundle.diagnostics` for the original selection, even if no excerpts fit. Entries identify the path, kind, reason and optional module specifier. Named and default imports from Node built-ins and package-shaped names retain the import without loading external code. Package-shaped aliases may be local in your build. Dynamic references and unresolved relative imports remain conservative.
+
+[Checkout and payment measurements](tests/fixtures/budget/README.md)
+
 For regular use, run `npm install -g ai-context-lint`, then use `ai-context-lint` directly.
 Pass a directory path in place of `.` to scan another repository.
 

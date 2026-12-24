@@ -4,7 +4,23 @@ All notable changes to this project will be documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Opt-in `--task --budget <tokens>` for whole files or excerpts. Count rendered Markdown, preserve known prerequisites and report omissions or an infeasible limit.
+
 ### Changed
+
+- Link retained named imports to their declarations even when the original caller was trimmed. Resolve local declaration files (#62).
+
+- Keep excerpt diagnostics on refusal and stop static symbol tracing at external bindings. (#64)
+
+- Reward exact JS/TS declarations in task retrieval, including generic filenames. (#63)
+
+- Prefer public entry points on score ties and identify omitted tied roots. (#61)
+
+- Return a distinct no-match result for budget requests without usable source. (#60)
+
+- Follow multiline JS/TS imports, re-exports and relative directory indexes. Warn about missing local modules. (#62)
 
 - Experimental `--excerpts` now keeps local wildcard and namespace modules and their dependencies intact while trimming independent code. JSON reports `selective-fallback` and marks affected excerpts with `wholeFileFallback: true`. Unbounded cases still keep the entire selection.
 

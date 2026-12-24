@@ -10,7 +10,7 @@ import { printReport } from "./reporter.js";
 import type { Report } from "./types.js";
 import { buildDependencyGraph } from "./dependencies.js";
 import { analyzeContext, analyzeCombinedContext } from "./context.js";
-import { renderExcerptBundle, writeContextBundle } from "./context-bundle.js";
+import { renderBudgetBundle, renderExcerptBundle, writeContextBundle } from "./context-bundle.js";
 import { compileContext } from "./context-compiler.js";
 
 const packageJson = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
@@ -25,9 +25,16 @@ program
   .option("--max-tokens <number>", "maximum allowed token count")
   .option("--files <files...>", "analyze context for specific files")
   .option("--task <description>", "compile experimental task-specific context")
+  .option("--budget <tokens>", "select task context within a Markdown token limit")
   .option("--excerpts", "include experimental declaration-level context for --task")
   .option("--output <path>", "write a Markdown context bundle for --task")
   .action(async (inputPath: string, options) => {
+    if (options.budget !== undefined) {
+      if (!options.task) throw new Error("--budget requires --task");
+      if (!/^\d+$/.test(options.budget) || !Number.isSafeInteger(Number(options.budget))) {
+        throw new Error("--budget must be a non-negative safe integer");
+      }
+    }
     if (options.excerpts && !options.task) throw new Error("--excerpts requires --task");
     if (options.task && options.files) throw new Error("--task and --files cannot be combined");
     if (options.output !== undefined) {
@@ -76,15 +83,20 @@ program
         process.exit(1);
       }
     }
-    const excerptBundle = options.excerpts && contextCompiler
-      ? await renderExcerptBundle(root, contextCompiler)
-      : undefined;
-    report.excerptBundle = excerptBundle?.comparison;
+    const bundle = contextCompiler && options.budget !== undefined
+      ? await renderBudgetBundle(root, contextCompiler, dependencyGraph, Number(options.budget), options.excerpts)
+      : options.excerpts && contextCompiler
+        ? await renderExcerptBundle(root, contextCompiler)
+        : undefined;
+    report.excerptBundle = bundle?.comparison;
+    report.budget = bundle?.budget;
+    if (report.budget?.status === "required-over-budget") process.exitCode = 1;
+    if (report.budget?.status === "no-matches") process.exitCode = 2;
     if (options.output !== undefined && contextCompiler) {
       try {
         const destination = path.resolve(options.output);
-        if (excerptBundle) {
-          await writeFile(destination, excerptBundle.markdown, { encoding: "utf8", flag: "wx" });
+        if (bundle) {
+          await writeFile(destination, bundle.markdown, { encoding: "utf8", flag: "wx" });
         } else {
           await writeContextBundle(destination, root, contextCompiler);
         }
@@ -98,7 +110,7 @@ program
       return;
     }
     printReport(report);
-    if (report.excerptBundle) {
+    if (!report.budget && report.excerptBundle) {
       const { estimatedTokens, wholeFileEstimatedTokens } = report.excerptBundle;
       console.log(`Markdown bundle: ${estimatedTokens} estimated tokens (whole files: ${wholeFileEstimatedTokens}).`);
     }

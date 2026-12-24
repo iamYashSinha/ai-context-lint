@@ -46,6 +46,33 @@ export function printReport(report: Report): void {
   console.log(`Repository:      ${path.basename(report.root)}`);
   if (report.contextCompiler) {
     console.log(`Task:            ${report.contextCompiler.task}`);
+    if (report.budget) {
+      const { status, usedTokens, limit, requiredRoot, requiredTokens, includedFiles, omitted } = report.budget;
+      console.log(`Markdown budget: ${usedTokens}/${limit} estimated tokens`);
+      if (status === "no-matches") {
+        console.log("No matching source.", report.budget.suggestion);
+        return;
+      }
+      for (const edge of report.budget.unresolvedLocal) {
+        console.log("Unresolved local dependency:", JSON.stringify(edge));
+      }
+      if (requiredRoot) console.log(`Highest-ranked file: ${requiredRoot}`);
+      if (status === "required-over-budget") {
+        for (const diagnostic of report.excerptBundle?.diagnostics ?? []) {
+          console.log("Excerpt resolution:", JSON.stringify(diagnostic));
+        }
+        console.log(`Budget exceeded. Required context needs ${requiredTokens} tokens. No source exported.`);
+      } else {
+        console.log(`Included files: ${includedFiles.length}`);
+        for (const file of includedFiles) console.log(`  ${file}`);
+      }
+      if (report.budget.omittedTiedRoots.length) {
+        console.log("Tied starting files omitted:", JSON.stringify(report.budget.omittedTiedRoots));
+      }
+      console.log(`Omitted to fit budget: ${omitted.length}`);
+      for (const unit of omitted) console.log(`  ${unit.id} (${unit.reason})`);
+      return;
+    }
     console.log("Candidate ranking");
     for (const candidate of report.contextCompiler.candidates) {
       console.log(`  ${candidate.score}  ${candidate.file} (${candidate.reasons.join(", ")})`);

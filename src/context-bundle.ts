@@ -2,7 +2,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { estimateTokens } from "./tokenizer.js";
 import type { ExcerptResolution } from "./context-excerpts.js";
-import type { ContextCompilerResult, ContextExcerpt } from "./types.js";
+import { selectBudget } from "./task-budget.js";
+import type { ContextCompilerResult, ContextExcerpt, DependencyInfo } from "./types.js";
 
 const languageAliases: Readonly<Record<string, string>> = {
   cjs: "javascript",
@@ -43,11 +44,13 @@ function isWithin(root: string, file: string): boolean {
 async function buildContextBundle(
   root: string, result: ContextCompilerResult,
   extract?: (sources: ReadonlyMap<string, string>, roots: readonly string[], task: string) => ExcerptResolution,
+  budget?: { limit: number; graph: DependencyInfo[] },
 ) {
   const files = [...new Set(result.context.contextFiles)].sort();
   const selected = new Set(result.selectedFiles);
   const candidates = new Map(result.candidates.map(candidate => [candidate.file, candidate]));
-  const sections = ["# Task context bundle", "## Task", fencedBlock(result.task, "text"), "## Source files"];
+  const taskBlock = fencedBlock(result.task, "text");
+  const sections = ["# Task context bundle", "## Task", taskBlock, "## Source files"];
   if (!files.length) sections.push("No source files matched this task.");
 
   const excerptSections = [...sections];
@@ -84,11 +87,25 @@ async function buildContextBundle(
     entries.push({ file, heading, explanation, language });
   }
   const wholeMarkdown = sections.join("\n\n") + "\n";
-  if (!extract) return { markdown: wholeMarkdown };
-  const { byFile, resolution } = extract(sources, result.rootFiles ?? result.selectedFiles, result.task);
+  if (!extract) {
+    if (!budget) return { markdown: wholeMarkdown };
+    const imports = new Map(budget.graph.map(node => [node.file, node.imports]));
+    const units = entries.map(({ file, heading, language }) => ({
+      id: file, path: file, hasSource: Boolean(sources.get(file)?.trim()),
+      markdown: heading + "\n" + fencedBlock(sources.get(file)!, language),
+      prerequisiteIds: (imports.get(file) ?? []).filter(dep => sources.has(dep)),
+    }));
+    const { markdown, budget: usage } = selectBudget(result, units, taskBlock, budget.limit, false, inlineCode, budget.graph);
+    return { markdown, budget: usage };
+  }
+  const { byFile, resolution, diagnostics } = extract(sources, result.rootFiles ?? result.selectedFiles, result.task);
   for (const { file, heading, explanation, language } of entries) {
     const fileExcerpts = byFile.get(file) ?? [];
     if (!fileExcerpts.length) continue;
+    if (budget) {
+      excerpts.push(...fileExcerpts);
+      continue;
+    }
     excerptSections.push(heading, explanation);
     for (const excerpt of fileExcerpts) {
       excerpts.push(excerpt);
@@ -98,9 +115,23 @@ async function buildContextBundle(
       );
     }
   }
+  if (budget) {
+    const languages = new Map(entries.map(entry => [entry.file, entry.language]));
+    const units = excerpts.map(e => ({
+      id: e.id, path: e.path, hasSource: Boolean(e.source.trim()), prerequisiteIds: e.prerequisiteIds,
+      markdown: `### ${inlineCode(e.path)} L${e.startLine}-${e.endLine}\n` +
+        fencedBlock(e.source, languages.get(e.path)!),
+    }));
+    const output = selectBudget(result, units, taskBlock, budget.limit,
+      resolution === "whole-file-fallback", inlineCode, budget.graph);
+    return { markdown: output.markdown, budget: output.budget, comparison: {
+      diagnostics, resolution, excerpts: excerpts.filter(e => output.selected.has(e.id)),
+      estimatedTokens: output.budget.usedTokens, wholeFileEstimatedTokens: estimateTokens(wholeMarkdown),
+    } };
+  }
   const markdown = excerptSections.join("\n\n") + "\n";
   return { markdown, comparison: {
-    excerpts, resolution, estimatedTokens: estimateTokens(markdown),
+    diagnostics, excerpts, resolution, estimatedTokens: estimateTokens(markdown),
     wholeFileEstimatedTokens: estimateTokens(wholeMarkdown),
   } };
 }
@@ -117,4 +148,11 @@ export async function renderExcerptBundle(root: string, result: ContextCompilerR
 export async function writeContextBundle(destination: string, root: string, result: ContextCompilerResult): Promise<void> {
   const markdown = await renderContextBundle(root, result);
   await fs.writeFile(destination, markdown, { encoding: "utf8", flag: "wx" });
+}
+
+export async function renderBudgetBundle(
+  root: string, result: ContextCompilerResult, graph: DependencyInfo[], limit: number, excerpts: boolean,
+) {
+  const extract = excerpts ? (await import("./context-excerpts.js")).resolveContextExcerpts : undefined;
+  return buildContextBundle(root, result, extract, { limit, graph });
 }
