@@ -120,3 +120,77 @@ it("links a newly retained dependency helper to its side-effect import", () => {
   expect(sideEffect.prerequisiteIds).toEqual([setup.id]);
   expect(delay.prerequisiteIds).toEqual([sideEffect.id]);
 });
+
+it.each([
+  'export * from "./store.js";',
+  'export * as store from "./store.js";',
+  'import * as store from "./store.js"; export const get = () => store.read();',
+])("bounds fallback to the local dependency tree for %s", statement => {
+  const sources = new Map([
+    ["api.ts", statement],
+    ["store.ts", 'import type { Key } from "./types.js"; export function read(key?: Key) {}\nexport function extra() {}'],
+    ["types.ts", 'export type Key = string; export type Other = number;'],
+    ["search.ts", 'export function search() {}\nfunction unrelated() {}'],
+  ]);
+  const { resolution, byFile } = resolveContextExcerpts(sources, ["api.ts", "search.ts"], "search");
+  expect(resolution).toBe("selective-fallback");
+  const [api] = byFile.get("api.ts")!;
+  const [store] = byFile.get("store.ts")!;
+  const [types] = byFile.get("types.ts")!;
+  for (const excerpt of [api, store, types]) {
+    expect(excerpt.source).toBe(sources.get(excerpt.path));
+    expect(excerpt.reason).toContain("Kept whole file");
+  }
+  expect(api.prerequisiteIds).toEqual([store.id]);
+  expect(store.prerequisiteIds).toEqual([types.id]);
+  expect(byFile.get("search.ts")![0].source).not.toContain("unrelated");
+});
+
+it("preserves shared dependencies once, including cycles and type-only wildcard edges", () => {
+  const sources = new Map([
+    ["api.ts", 'export type * from "./types.js";'],
+    ["types.ts", 'import type { Row } from "./other.js"; export type Id = string; export type Rows = Row[];'],
+    ["other.ts", 'import type { Id } from "./types.js"; export type Row = { id: Id };'],
+    ["client.ts", 'import type { Id } from "./types.js"; export type Result = Id;\nfunction unused() {}'],
+  ]);
+  const { resolution, byFile } = resolveContextExcerpts(sources, ["api.ts", "client.ts"], "query");
+  expect(resolution).toBe("selective-fallback");
+  const [api, types, other, client] = [...byFile.values()].flat();
+  expect(byFile.size).toBe(4);
+  expect(byFile.get("types.ts")).toHaveLength(1);
+  expect(types.source).toBe(sources.get("types.ts"));
+  expect(api.prerequisiteIds).toEqual([types.id]);
+  expect(types.prerequisiteIds).toEqual([other.id]);
+  expect(other.prerequisiteIds).toEqual([types.id]);
+  expect(client.prerequisiteIds).toEqual([types.id]);
+  expect(client.source).not.toContain("unused");
+});
+
+it.each([
+  'export * from "./missing.js";',
+  'export * from "unknown-package";',
+  'export const load = () => import("./store.js");',
+  'export const load = require("./store.js");',
+  'export function broken( {',
+])("keeps the full bundle when the boundary is unknown for %s", source => {
+  const sources = new Map([
+    ["index.ts", 'export * from "./store.js";'],
+    ["store.ts", source],
+    ["safe.ts", "export function safe() {}\nfunction unused() {}"],
+  ]);
+  const result = resolveContextExcerpts(sources, ["index.ts", "safe.ts"], "safe");
+  expect(result.resolution).toBe("whole-file-fallback");
+  for (const [file, text] of sources) {
+    expect(result.byFile.get(file)).toEqual([expect.objectContaining({ source: text, prerequisiteIds: [] })]);
+  }
+});
+
+it("reports whole-file fallback when every selected module needs to stay intact", () => {
+  const sources = new Map([
+    ["index.ts", 'export * from "./store.js";'],
+    ["store.ts", "export function first() {}\nexport function second() {}"],
+  ]);
+  const result = resolveContextExcerpts(sources, ["index.ts"], "first");
+  expect(result.resolution).toBe("whole-file-fallback");
+  expect(result.byFile.get("store.ts")![0].source).toBe(sources.get("store.ts"));
+});

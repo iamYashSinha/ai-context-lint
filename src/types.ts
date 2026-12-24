@@ -46,7 +46,11 @@ export interface ContextCompilerResult {
   rootFiles?: string[];
   context: CombinedContextAnalysis;
 }
+export type ExcerptStatus = "resolved" | "selective-fallback" | "whole-file-fallback";
+
 export interface ContextExcerpt {
+  /** Marks the intact files in a selective-fallback bundle. */
+  wholeFileFallback?: true;
   id: string;
   prerequisiteIds: string[];
   path: string;
@@ -66,7 +70,7 @@ export interface Report {
   combinedContext?: CombinedContextAnalysis;
   contextCompiler?: ContextCompilerResult;
   excerptBundle?: {
-    resolution: "resolved" | "whole-file-fallback";
+    resolution: ExcerptStatus;
     excerpts: ContextExcerpt[];
     estimatedTokens: number;
     wholeFileEstimatedTokens: number;
