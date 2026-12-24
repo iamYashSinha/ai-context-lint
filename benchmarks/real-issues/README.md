@@ -2,6 +2,8 @@
 
 24 December 2026 · GPT-6 Sol · 30 fresh read-only sessions · 16,000-token attachment ceiling
 
+For the subsequent single-issue experiment, see [10 paired Luxon trials with method focus](LUXON.md).
+
 ## Did prepared context help the agent?
 
 Budgeted excerpts and direct prompting each passed **8 of 10** issues on the first attempt.

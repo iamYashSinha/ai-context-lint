@@ -24,7 +24,7 @@ the task, repository-relative paths, selection reasons, and full source to `cont
 Choose a new file in an existing directory. Add `--json` to keep JSON on stdout while
 writing the bundle. `--task` and `--files` are mutually exclusive.
 
-## Task budgets in v0.5.0
+## Task budgets (v0.5.0+)
 
 How much code can you send to your assistant in 2,000 tokens? Replace the example
 task with a change in your repository. Use a fresh output path for each run.
@@ -88,8 +88,11 @@ Budgeted sessions used **11.6% fewer total tokens** than direct prompting, but t
 estimated cost rose **13.1%** because more input was uncached. Only 6 of 10 budgeted
 sessions received a bundle. The others continued with the prompt alone.
 
-[See the results, individual issues and raw measurements](./benchmarks/real-issues/README.md).
+[See the results, individual issues and raw measurements](https://github.com/iamYashSinha/ai-context-lint/blob/main/benchmarks/real-issues/README.md).
 The report also covers a separate offline check of the ranking changes in [#72](https://github.com/iamYashSinha/ai-context-lint/pull/72).
+
+**Experimental method focus.** Across ten pairs on Luxon #1625, 8/10 focused proposals and 2/10 direct proposals passed all checks. Total session tokens were 34.2% lower and estimated cost was 29.8% higher with focused context.
+[Read the single-issue comparison](https://github.com/iamYashSinha/ai-context-lint/blob/main/benchmarks/real-issues/LUXON.md).
 
 ## How excerpts work
 
@@ -117,15 +120,18 @@ Follow links with a visited set to handle cycles. Treat whole-file fallback as o
 Static named and default imports from Node built-ins and package-shaped names stop
 at the import. Local aliases can look like packages. See [#6](https://github.com/iamYashSinha/ai-context-lint/issues/6).
 
-### Follow one method (experimental, unreleased)
+### Follow one method (experimental, v0.6.0+)
 
-When ordinary excerpts pull in a large dependency tree, try naming one method
-on a top-level JS or TS class. From a source checkout, build with `npm run build`
-and replace the sample path with the repository you want to inspect.
+If a dependency tree exceeds your budget, try naming one method on a top-level
+JS or TS class. From the CLI repository root, try the included payment example.
 
 ```bash
-node dist/cli.js /path/to/luxon --task "Fix DateTime.fromFormat accepting invalid 12-hour values" --excerpts --focus-method --budget 16000 --output focus.md
+npx ai-context-lint@0.6.0 test-repo --task "Inspect PaymentService.processPayment" --excerpts --focus-method --budget 2000 --output focus.md
 ```
+
+In your own repository, replace `test-repo` with `.` and use a class and method
+from your code. A typical use is to find the helpers behind a public method
+before opening the full files. Review the warnings in the exported Markdown.
 
 This reading aid follows local calls and constructors up to four calls deep.
 It uses the TypeScript checker to follow aliases and static namespace calls.
@@ -146,7 +152,7 @@ Review them before sharing. JSON marks them with `reason: "Related test example"
 and side effects can be missing. A `fits` result only describes the size of the
 trace. With `--json`, look for `excerptBundle.resolution` equal to `method-focus`.
 Inspect `diagnostics` for call sites that hit the depth limit or lacked a unique
-local implementation. [See the two measured examples](./benchmarks/real-issues/README.md#focused-method-replay).
+local implementation. [See the two measured examples](https://github.com/iamYashSinha/ai-context-lint/blob/main/benchmarks/real-issues/README.md#focused-method-replay).
 
 ## From task to Markdown
 
