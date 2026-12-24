@@ -203,9 +203,21 @@ words such as `write`, `related`, and `unit`.
   match every topic term. Testing adds **10** to a conventional test file whose path matches
   every topic term or which directly imports a qualifying implementation file. Conventional
   tests include `*.test.*`, `*.spec.*`, `test_*`, `spec_*`, and files under `tests` or `__tests__`.
-- A matching top-level JS/TS declaration outside test paths adds **20** once per file.
-  Try an exact compound name such as `PaymentService` or wrap a simple identifier in
-  backticks. Comments and references receive no declaration bonus.
+- JS/TS files outside test paths get their strongest matching symbol bonus once.
+  - **25** for a method with a body on the named class. For `ledger.post`, the owner
+    matches `Ledger` regardless of case and the method must be spelled `post`.
+  - **20** for a top-level declaration matching a compound identifier like
+    `PaymentService` or a name wrapped in backticks. A local `let` or `var` gets
+    **4** when a qualifying class uses the same property.
+  - **10** when the task, filename stem and exported declaration share a term and
+    either two distinct function parameters match task words or a class uses a
+    matching compound or backtick-quoted property. These signals recognize direct
+    ES exports and `module.exports = Name`. They do not follow runtime assignments.
+- For example, “Fix invoice total and currency” can find `buildInvoice(total, currency)`
+  in `invoice.js`. A comment mentioning both words earns no parameter bonus.
+  Inspect `contextCompiler.candidates[].symbol` in JSON for the evidence, points
+  and one-based line. If the required code exceeds the budget, a matched symbol
+  gives you a location to inspect in the refusal message. The actual bug can be elsewhere.
 - Generated files lose **5**, floored at zero. A score of **10** qualifies a file as a starting
   point for dependency expansion. Testing starts from implementation and related tests.
   Bug-fix, refactor, and explanation start from implementation. Import traversal from a
@@ -278,6 +290,7 @@ report / CI
 | `dependencies.ts` | Parses local imports into a directed dependency graph, including cycles |
 | `context.ts`      | Walks transitive dependencies and calculates combined context           |
 | `context-compiler.ts` | Scores task candidates and expands the selected context |
+| `task-symbols.ts` | Finds declaration, method, parameter and property evidence for ranking |
 | `context-excerpts.ts` | Traces local declarations and records fallback diagnostics |
 | `task-budget.ts` | Selects prerequisite groups and measures the rendered Markdown |
 | `context-bundle.ts` | Writes the selected context as Markdown |

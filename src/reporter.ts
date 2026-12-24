@@ -58,6 +58,7 @@ export function printReport(report: Report): void {
       }
       if (requiredRoot) console.log(`Highest-ranked file: ${requiredRoot}`);
       if (status === "required-over-budget") {
+        if (report.budget.suggestion) console.log(report.budget.suggestion);
         for (const diagnostic of report.excerptBundle?.diagnostics ?? []) {
           console.log("Excerpt resolution:", JSON.stringify(diagnostic));
         }

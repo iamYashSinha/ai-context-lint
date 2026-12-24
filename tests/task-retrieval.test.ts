@@ -95,3 +95,45 @@ it("includes the local declaration file behind a type-only JS specifier", async 
   expect(result.selectedFiles).toContain("types.d.ts");
   expect(result.markdown).toContain("interface Price");
 });
+
+it("matches the method on the named owner and ignores comments and unrelated classes", async () => {
+  const result = await retrieve("Fix ledger.post", {
+    "core.js": "class Ledger {\n  post() {}\n}",
+    "decoy.js": "// ledger.post\nclass Blog { post() {} }",
+    "wrong.js": "class Ledger { POST() {} }",
+  });
+  expect(result.rootFiles).toEqual(["core.js"]);
+  expect(result.candidates[0].symbol).toEqual({ kind: "method", name: "Ledger.post", line: 2, points: 25 });
+});
+
+it("requires two distinct parameters and a shared filename and function term", async () => {
+  const result = await retrieve("Fix invoice total and currency", {
+    "invoice.js": "export function buildInvoice(total, currency) {}",
+    "invoice-copy.js": "export function buildInvoice(total) { return 'currency' }",
+    "invoice-other.js": "export function calculate(total, currency) {}",
+    "invoice-internal.js": "function buildInvoice(total, currency) {}",
+  });
+  expect(result.candidates.filter(c => c.symbol).map(c => c.file)).toEqual(["invoice.js"]);
+  expect(result.candidates[0].symbol?.kind).toBe("parameters");
+});
+
+it.each(["", "export "])("prefers a matching class property over a local flag (prefix %j)", async prefix => {
+  const result = await retrieve("Fix filter with includeArchived", {
+    "filter.js": prefix + "class Filter { accepts(options) { return options.includeArchived } }" +
+      (prefix ? "" : "\nmodule.exports = Filter;"),
+    "cli.js": "let includeArchived = false;",
+    "noise.js": "class Filter { accepts(options) { return options.includeArchived } }",
+  });
+  expect(result.rootFiles).toEqual(["filter.js"]);
+  expect(result.candidates[0].symbol?.kind).toBe("property");
+  expect(result.candidates.find(c => c.file === "cli.js")?.symbol?.points).toBe(4);
+});
+
+it("keeps standalone mutable declarations and exported bindings discoverable", async () => {
+  const result = await retrieve("Fix queueSize", {
+    "state.ts": "let queueSize = 1;",
+    "api.ts": "export let queueSize = 1;",
+  });
+  expect(result.rootFiles?.sort()).toEqual(["api.ts", "state.ts"]);
+  expect(result.candidates.map(c => c.symbol?.points)).toEqual([20, 20]);
+});

@@ -1,3 +1,5 @@
+import type { SymbolMatch } from "./task-symbols.js";
+
 export type IssueSeverity = "info" | "warning" | "error";
 
 export interface FileStat {
@@ -36,6 +38,7 @@ export interface CombinedContextAnalysis {
   totalTokens: number;
 }
 export interface ContextCandidate {
+  symbol?: SymbolMatch;
   file: string;
   score: number;
   reasons: string[];
