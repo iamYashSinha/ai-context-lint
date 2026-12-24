@@ -31,19 +31,41 @@ npm run dev -- test-repo --task "Change retry behavior in PaymentService" --exce
 The excerpt pass starts from task-selected files and traces statically named local imports,
 type references, and named re-exports across the selected dependency files. The payment
 fixture follows `RetryPolicy` through `backoff.ts` to a delay helper and its options type in
-`timing.ts`. It omits an unrelated exported function from that dependency. It keeps whole
-files when a local reference cannot be resolved or a module uses unsupported syntax, such
-as a dynamic import or wildcard re-export. TypeScript path aliases are tracked separately
-in issue #6. JSON includes source locations, reasons, and token counts for both Markdown
-bundles.
+`timing.ts`. It omits an unrelated exported function from that dependency. TypeScript path aliases are tracked
+separately in issue #6.
 
-JSON also includes an `id` and sorted, direct `prerequisiteIds` for each excerpt. For
-example, the retry policy points to its re-export, which points to the delay helper.
-IDs identify source spans within a bundle and are repeatable for identical input.
-Consumers can follow the links with a visited set to handle shared prerequisites and
-cycles. A bundle with `resolution: "whole-file-fallback"` has unknown prerequisites.
-Treat it as a single unit when selecting context. The links are reported in JSON, while
-Markdown continues to show the corresponding source, line ranges, and reasons.
+#### Selective fallback
+
+Try the checkout fixture from a source checkout. Use a new output filename on each run.
+
+```sh
+npm run dev -- tests/fixtures/checkout --task "Change checkout total" --excerpts --json --output checkout.md
+```
+
+Checkout calls a discount helper and prints a receipt. The receipt module re-exports
+everything from its template module with `export *`. The compiler keeps both receipt
+files intact. It can still drop shipping and price-history functions from pricing.
+The checkout fixture measured 581 estimated Markdown tokens with v0.4.1 excerpts,
+385 with selective fallback and 493 without excerpts. These totals include headings
+and explanations. They do not measure a coding agent's token usage.
+
+The JSON field `excerptBundle.resolution` describes how the compiler handled the bundle.
+
+- `resolved` means normal declaration selection ran throughout.
+- `selective-fallback` means a local wildcard re-export, namespace re-export or
+  namespace import has a known target. Its module and transitive local dependencies
+  stay intact, including shared dependencies and type-only links. These excerpts have
+  `wholeFileFallback: true`. Other files still use normal declaration selection.
+- `whole-file-fallback` means the whole selection must stay together. This happens
+  when the fallback covers every file or when the compiler cannot safely bound a
+  reference, for example with dynamic imports, unresolved local imports or syntax errors.
+
+JSON includes token counts for both Markdown bundles, an `id` and sorted direct
+`prerequisiteIds` for each excerpt. IDs identify source spans and are repeatable for
+identical input. Follow links with a visited set to handle cycles and shared dependencies.
+For whole-file fallback, prerequisites are unknown. Treat the bundle as a single unit.
+Markdown includes the source, line ranges and reasons. Savings depend on whether
+the remaining files contain removable declarations.
 
 For regular use, run `npm install -g ai-context-lint`, then use `ai-context-lint` directly.
 Pass a directory path in place of `.` to scan another repository.

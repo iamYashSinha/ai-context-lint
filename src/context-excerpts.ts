@@ -1,6 +1,6 @@
 import { taskWords as words } from "./task-words.js";
 import ts from "typescript-parser";
-import type { ContextExcerpt } from "./types.js";
+import type { ContextExcerpt, ExcerptStatus } from "./types.js";
 
 const supportingCode = "Kept imports and declarations as task context or supporting code.";
 const supportedExtension = /\.(?:[cm]?[jt]s|[jt]sx)$/i;
@@ -73,7 +73,7 @@ function renderExcerpts(
 }
 
 export interface ExcerptResolution {
-  resolution: "resolved" | "whole-file-fallback";
+  resolution: ExcerptStatus;
   byFile: Map<string, ContextExcerpt[]>;
 }
 
@@ -111,6 +111,9 @@ export function resolveContextExcerpts(
   const program = ts.createProgram([...files.keys()].filter(file => supportedExtension.test(file)), options, host);
   const checker = program.getTypeChecker();
   const rootSet = new Set(roots.map(virtualPath));
+  // Follow imports out of opaque modules, never backwards into their callers.
+  const whole = new Map<ts.SourceFile, string>();
+  const links = new Map<ts.Statement, ts.SourceFile>();
   const kept = new Set<ts.Statement>();
   const pending: ts.Statement[] = [];
   const prerequisites = new Map<ts.Statement, Set<ts.Statement>>();
@@ -139,16 +142,19 @@ export function resolveContextExcerpts(
     for (const statement of ast.statements) {
       if (ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)) {
         const specifier = statement.moduleSpecifier;
-        if (specifier && ts.isStringLiteral(specifier) && specifier.text.startsWith(".") &&
-          !checker.getSymbolAtLocation(specifier)) {
+        const target = specifier && checker.getSymbolAtLocation(specifier)?.declarations?.find(ts.isSourceFile);
+        if (target) links.set(statement, target);
+        if (specifier && ts.isStringLiteral(specifier) && specifier.text.startsWith(".") && !target) {
           return wholeBundle(`Kept whole files because ${specifier.text} could not be resolved from ${file}.`);
         }
         const bindings = ts.isImportDeclaration(statement) && statement.importClause?.namedBindings;
-        if (bindings && ts.isNamespaceImport(bindings)) {
-          return wholeBundle(`Kept whole files because ${file} uses a namespace import.`);
-        }
-        if (ts.isExportDeclaration(statement) && (!statement.exportClause || !ts.isNamedExports(statement.exportClause))) {
-          return wholeBundle(`Kept whole files because ${file} uses a wildcard or namespace re-export.`);
+        const namespaceImport = bindings && ts.isNamespaceImport(bindings);
+        const wildcard = ts.isExportDeclaration(statement) &&
+          (!statement.exportClause || !ts.isNamedExports(statement.exportClause));
+        if (namespaceImport || wildcard) {
+          const kind = namespaceImport ? "a namespace import" : "a wildcard or namespace re-export";
+          if (!target) return wholeBundle(`Kept whole files because ${file} uses ${kind} with no local target.`);
+          whole.set(ast, `Kept whole file because it uses ${kind}.`);
         }
         kept.add(statement);
         // Local export lists are public entry points. Follow the bindings they name.
@@ -157,6 +163,21 @@ export function resolveContextExcerpts(
         keep(statement);
       }
     }
+  }
+
+  // A whole file can use any of its dependencies, including type-only imports.
+  // Map iteration visits new entries once, even with shared or cyclic imports.
+  for (const ast of whole.keys()) {
+    for (const statement of ast.statements) {
+      keep(statement);
+      const target = links.get(statement);
+      if (target && !whole.has(target)) {
+        whole.set(target, `Kept whole file as a dependency of ${ast.fileName}.`);
+      }
+    }
+  }
+  if (whole.size && whole.size === files.size) {
+    return wholeBundle("Kept whole files because wildcard or namespace references cover the entire selection.");
   }
 
   let unresolved: string | undefined;
@@ -224,7 +245,8 @@ export function resolveContextExcerpts(
   for (const [name, ast] of files) {
     const file = byVirtualPath.get(name)!;
     const spans = renderExcerpts(ast, file, ast.statements.filter(statement => !kept.has(statement)),
-      rootSet.has(name) ? supportingCode : "Kept referenced declarations and supporting statements.");
+      whole.get(ast) ?? (rootSet.has(name) ? supportingCode : "Kept referenced declarations and supporting statements."));
+    if (whole.has(ast)) spans[0].excerpt.wholeFileFallback = true;
     byFile.set(file, spans.map(span => span.excerpt));
     let index = 0;
     for (const statement of ast.statements) {
@@ -247,9 +269,20 @@ export function resolveContextExcerpts(
     }
     idsByExcerpt.set(excerpt, ids);
   }
+  // A wildcard has no named declaration to link. Connect the retained import
+  // directly to the single intact excerpt, including type-only and cyclic edges.
+  for (const [statement, target] of links) {
+    if (!whole.has(target)) continue;
+    const excerpt = excerptByStatement.get(statement);
+    const dependency = byFile.get(byVirtualPath.get(target.fileName)!)?.[0];
+    if (!excerpt || !dependency || dependency === excerpt) continue;
+    const ids = idsByExcerpt.get(excerpt) ?? new Set<string>();
+    ids.add(dependency.id);
+    idsByExcerpt.set(excerpt, ids);
+  }
   for (const [excerpt, ids] of idsByExcerpt) excerpt.prerequisiteIds = [...ids].sort();
 
-  return { resolution: "resolved", byFile };
+  return { resolution: whole.size ? "selective-fallback" : "resolved", byFile };
 }
 
 function canOmitWhenUnreferenced(statement: ts.Statement): boolean {

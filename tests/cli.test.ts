@@ -197,3 +197,39 @@ it("exports matching JavaScript retry excerpts in JSON and repeatable Markdown",
     await rm(temp, { recursive: true, force: true });
   }
 }, 15000);
+
+it("keeps receipt exports intact while trimming pricing in both checkout exports", async () => {
+  const temp = await mkdtemp(path.join(os.tmpdir(), "checkout-"));
+  try {
+    const run = (...args: string[]): Report => JSON.parse(execFileSync(process.execPath, [
+      "--import", "tsx", "src/cli.ts", "tests/fixtures/checkout", "--task", "Change checkout total",
+      "--json", ...args,
+    ], { encoding: "utf8" }));
+    const before = path.join(temp, "whole.md");
+    const after = path.join(temp, "excerpts.md");
+    expect(run("--output", before).excerptBundle).toBeUndefined();
+    const bundle = run("--excerpts", "--output", after).excerptBundle!;
+    expect(run("--excerpts").excerptBundle).toEqual(bundle);
+    const whole = await readFile(before, "utf8");
+    const markdown = await readFile(after, "utf8");
+    expect(bundle.resolution).toBe("selective-fallback");
+    expect(bundle.wholeFileEstimatedTokens).toBe(estimateTokens(whole));
+    expect(bundle.estimatedTokens).toBe(estimateTokens(markdown));
+    expect(bundle.estimatedTokens).toBeLessThan(bundle.wholeFileEstimatedTokens);
+    expect(bundle.excerpts.filter(e => e.wholeFileFallback).map(e => e.path))
+      .toEqual(["receipts.ts", "templates.ts"]);
+    for (const excerpt of bundle.excerpts) {
+      expect(markdown).toContain(excerpt.source);
+      expect(markdown).toContain(excerpt.reason);
+    }
+    const [checkout, pricing, receipts, templates] = bundle.excerpts;
+    expect(checkout.prerequisiteIds).toEqual(expect.arrayContaining([pricing.id, receipts.id]));
+    expect(receipts.prerequisiteIds).toEqual([templates.id]);
+    expect(whole).toContain("quoteShipping");
+    expect(markdown).not.toMatch(/quoteShipping|formatPriceHistory/);
+    expect(markdown).toContain("function discount");
+    expect(markdown).toContain("function giftReceipt");
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+}, 20_000);
