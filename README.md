@@ -8,7 +8,7 @@ Estimate how much source context a repository or file brings into an AI coding t
 Give `ai-context-lint` a task description and it can select a starting set of files and
 export their source to a Markdown bundle you can review and give to your coding agent.
 
-[Documentation](https://ai-context-lint-docs.vercel.app/) · [CLI reference](https://ai-context-lint-docs.vercel.app/cli/) · [Changelog](https://github.com/iamYashSinha/ai-context-lint/blob/main/CHANGELOG.md)
+[Documentation](https://ai-context-lint-docs.vercel.app/) · [CLI reference](https://ai-context-lint-docs.vercel.app/cli/) · [Benchmarks](#benchmarks) · [Changelog](https://github.com/iamYashSinha/ai-context-lint/blob/main/CHANGELOG.md)
 
 ## Quick start
 
@@ -77,6 +77,19 @@ node dist/cli.js tests/fixtures/checkout --task "Change checkout total" --excerp
 
 At 219 tokens the command refuses to cut the receipt dependency chain.
 [More measurements and reproduction steps](https://github.com/iamYashSinha/ai-context-lint/blob/main/tests/fixtures/budget/README.md)
+
+## Benchmarks
+
+We tried **10 real bugs across 5 JavaScript and TypeScript projects** in 30 fresh Codex sessions.
+With v0.5.0 budgeted excerpts, proposed fixes passed focused checks on **8/10 issues**,
+the same count as direct prompting. Whole files passed 9/10.
+
+Budgeted sessions used **11.6% fewer total tokens** than direct prompting, but their
+estimated cost rose **13.1%** because more input was uncached. Only 6 of 10 budgeted
+sessions received a bundle. The others continued with the prompt alone.
+
+[See the results, individual issues and raw measurements](./benchmarks/real-issues/README.md).
+The report also covers a separate offline check of the ranking changes in [#72](https://github.com/iamYashSinha/ai-context-lint/pull/72).
 
 ## How excerpts work
 

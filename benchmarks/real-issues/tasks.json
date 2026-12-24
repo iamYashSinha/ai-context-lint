@@ -1,0 +1,102 @@
+[
+  {
+    "repo": "date-fns/date-fns",
+    "id": 3614,
+    "url": "https://github.com/date-fns/date-fns/issues/3614",
+    "title": "Fix areIntervalsOverlapping returning false for overlapping intervals",
+    "body": "The intervals [7200000,10800000] and [-1800000,9000000] (milliseconds) overlap. Preserve reversed endpoints and the inclusive option.",
+    "originalTitle": "`areIntervalsOverlapping` returns false for overlapping interval",
+    "base": "a49902e17c89f84642c30e52bc8d67d56dbe6afe",
+    "fix": "9ac551ce5c4f87b298c75cc961f50f9019b3f38b"
+  },
+  {
+    "repo": "validatorjs/validator.js",
+    "id": 2792,
+    "url": "https://github.com/validatorjs/validator.js/issues/2792",
+    "title": "Fix isRgbColor rejecting valid alpha precision",
+    "body": "rgba(0,0,0,0.123) and rgba(0,0,0,1.00) should pass. Support valid longer decimals on numeric and percentage colors without allowing alpha above one.",
+    "originalTitle": "isRgbColor: alpha values with more than 2 decimal digits or trailing zeros on '1' are incorrectly rejected",
+    "base": "ce62eb4c80c82a711bdd3a545256c5f0237849c1",
+    "fix": "d563b1584cedb66a7ebea75e5ba8d8a8babc86a8"
+  },
+  {
+    "repo": "npm/node-semver",
+    "id": 226,
+    "url": "https://github.com/npm/node-semver/issues/226",
+    "title": "Fix semver.inc for dotted prerelease identifiers",
+    "body": "Incrementing 3.0.0-alpha.beta.5.4 as prerelease with identifier alpha.beta should produce 3.0.0-alpha.beta.5.5 instead of resetting. Preserve ordinary identifiers.",
+    "originalTitle": "Pre-release id version do not update with a provided pre-release id",
+    "base": "76416081a8413383cf6e24c82cafa438bd076d41",
+    "fix": "bea6028694a75e840f48b288ac019e9644cfe6e8"
+  },
+  {
+    "repo": "moment/luxon",
+    "id": 1068,
+    "url": "https://github.com/moment/luxon/issues/1068",
+    "title": "Fix FixedOffsetZone reporting invalid offsets as valid",
+    "body": "new FixedOffsetZone(\"CDT\").isValid incorrectly returns true. Non-numeric offsets including strings, null and NaN must be invalid. Preserve numeric offsets.",
+    "originalTitle": "FixedOffsetZone constructor accepts bad inputs, but `isValid` returns true",
+    "base": "cb02c9b01abdcfe318a7eaa5ce56ed6f296ea048",
+    "fix": "9ae1ab928bab18dae0b1b788ab6aa870805860dc"
+  },
+  {
+    "repo": "axios/axios",
+    "id": 10808,
+    "url": "https://github.com/axios/axios/issues/10808",
+    "title": "Fix fromDataURI parsing of valid data URLs",
+    "body": "Support data:;base64,MTIz and data:application/octet-stream,123 as well as charset parameters, URL-encoded text and base64. Preserve valid MIME types on Blob output and reject malformed URLs.",
+    "originalTitle": "Fix fromDataURI regex to match RFC 2397 (no runtime dep)",
+    "base": "78e8dcf8754ed9d1219628540d69d09bdba5a9be",
+    "fix": "5061879649bb59df593423b1bc782dff734fd13d"
+  },
+  {
+    "repo": "date-fns/date-fns",
+    "id": 4148,
+    "url": "https://github.com/date-fns/date-fns/issues/4148",
+    "title": "Cannot parse \"Jänner\" with deAT locale",
+    "body": "parse(\"16. Jänner\",\"dd. MMMM\",new Date(2026,5,1),{locale:deAT}) should return January 16. Keep German Januar working.",
+    "originalTitle": "Cannot parse \"Jänner\" with deAT locale",
+    "base": "87635a887d79d5b112666750780e08c33d243b4f",
+    "fix": "3acdb825f6f9225fdc48e7bab2af1e7f28970a68"
+  },
+  {
+    "repo": "validatorjs/validator.js",
+    "id": 2218,
+    "url": "https://github.com/validatorjs/validator.js/issues/2218",
+    "title": "Fix isEmail accepting a non-breaking space in the local part",
+    "body": "Reject an unquoted email like test<U+00A0>test@example.com while allowing legitimate UTF-8 letters.",
+    "originalTitle": "Non breaking space bypass email validation",
+    "base": "4f639099e29f3f23b9aac05519f3acadb3df3e08",
+    "fix": "63b1e4dc16ad77489745d2b2309431bce16dab60"
+  },
+  {
+    "repo": "npm/node-semver",
+    "id": 512,
+    "url": "https://github.com/npm/node-semver/issues/512",
+    "title": "Fix tilde range matching with includePrerelease",
+    "body": "With includePrerelease true, ~1.2.* should match 1.2.0-rc like 1.2.x. Handle shortened tilde ranges while preserving explicit patch floors and defaults.",
+    "originalTitle": "[BUG] Tilde Range Not Equivalent to X-Range when Including Prerelease",
+    "base": "8640bd68f1653e504b53e9be4030eccdfe4c307a",
+    "fix": "9c8692ae05416e9dbe88d95ffe2b80e6964550fe"
+  },
+  {
+    "repo": "moment/luxon",
+    "id": 1625,
+    "url": "https://github.com/moment/luxon/issues/1625",
+    "title": "Fix DateTime.fromFormat accepting invalid 12-hour values",
+    "body": "DateTime.fromFormat(\"18:30 AM\",\"h:mm a\").isValid should be false. A 12-hour value with AM or PM must be 1 through 12. Preserve noon, midnight and 24-hour parsing.",
+    "originalTitle": "DateTime fromFormat() is considers non-valid 24-hr formats as valid",
+    "base": "8a798d11be628373a5f7742391162950e5b222be",
+    "fix": "aeb07e37399b3d5ecbbb11b484ea844a6caf50c0"
+  },
+  {
+    "repo": "axios/axios",
+    "id": 6546,
+    "url": "https://github.com/axios/axios/issues/6546",
+    "title": "Fix Axios URL object handling with query params",
+    "body": "Passing a URL instance to axios.get with params currently gives url.indexOf is not a function. Make query serialization work for URL objects while preserving string requests and existing parameters.",
+    "originalTitle": "url.indexOf is not a function",
+    "base": "40948863677bb793bfff0293cce7e7b4f8a1b212",
+    "fix": "847d89b43654405d9a231e0b669832c2092b621f"
+  }
+]
