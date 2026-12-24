@@ -14,7 +14,12 @@ async function load(root) {
   };
 }
 
-const parse = await load(candidate);
+const candidateParse = await load(candidate);
+// A thrown error is a failed case, even when the expected result is invalid.
+function parse(input, format) {
+  try { return candidateParse(input, format); }
+  catch { return "exception"; }
+}
 const upstream = await load(reference);
 const basic = [
   ["18:30 AM", null], ["13:00 PM", null], ["0:30 AM", null],
