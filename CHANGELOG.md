@@ -10,6 +10,8 @@ All notable changes to this project will be documented here.
 
 ### Changed
 
+- Link retained named imports to their declarations even when the original caller was trimmed. Resolve local declaration files (#62).
+
 - Keep excerpt diagnostics on refusal and stop static symbol tracing at external bindings. (#64)
 
 - Reward exact JS/TS declarations in task retrieval, including generic filenames. (#63)

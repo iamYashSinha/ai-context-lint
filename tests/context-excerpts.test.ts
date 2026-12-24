@@ -194,3 +194,18 @@ it("reports whole-file fallback when every selected module needs to stay intact"
   expect(result.resolution).toBe("whole-file-fallback");
   expect(result.byFile.get("store.ts")![0].source).toBe(sources.get("store.ts"));
 });
+
+it("keeps a retained import linked after pruning its only caller", () => {
+  const sources = new Map([
+    ["entry.ts", 'import { read } from "./lib.js"; export const result = read();'],
+    ["lib.ts", 'import { pad } from "./pad.js";\nexport function read() { return 1; }\nexport function unused() { return pad(); }'],
+    ["pad.ts", "export function pad() { return 0; }\nexport function other() {}"],
+  ]);
+  const { byFile, resolution } = resolveContextExcerpts(sources, ["entry.ts"], "read");
+  expect(resolution).toBe("resolved");
+  const [lib] = byFile.get("lib.ts")!;
+  const [pad] = byFile.get("pad.ts")!;
+  expect(lib.source).not.toContain("unused");
+  expect(pad.source).not.toContain("other");
+  expect(lib.prerequisiteIds).toContain(pad.id);
+});

@@ -174,8 +174,9 @@ export function resolveContextExcerpts(
           whole.set(ast, reason);
         }
         kept.add(statement);
-        // Local export lists are public entry points. Follow the bindings they name.
-        if (ts.isExportDeclaration(statement) && !specifier) pending.push(statement);
+        // The emitted statement still names its bindings even if the only
+        // consumer was trimmed. Link those names to their declarations too.
+        if (!namespaceImport && !wildcard) pending.push(statement);
       } else if (isRoot ? !unused?.has(statement) : !canOmitWhenUnreferenced(statement)) {
         keep(statement);
       }
