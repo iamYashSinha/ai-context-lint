@@ -98,7 +98,7 @@ async function buildContextBundle(
     const { markdown, budget: usage } = selectBudget(result, units, taskBlock, budget.limit, false, inlineCode, budget.graph);
     return { markdown, budget: usage };
   }
-  const { byFile, resolution } = extract(sources, result.rootFiles ?? result.selectedFiles, result.task);
+  const { byFile, resolution, diagnostics } = extract(sources, result.rootFiles ?? result.selectedFiles, result.task);
   for (const { file, heading, explanation, language } of entries) {
     const fileExcerpts = byFile.get(file) ?? [];
     if (!fileExcerpts.length) continue;
@@ -125,13 +125,13 @@ async function buildContextBundle(
     const output = selectBudget(result, units, taskBlock, budget.limit,
       resolution === "whole-file-fallback", inlineCode, budget.graph);
     return { markdown: output.markdown, budget: output.budget, comparison: {
-      resolution, excerpts: excerpts.filter(e => output.selected.has(e.id)),
+      diagnostics, resolution, excerpts: excerpts.filter(e => output.selected.has(e.id)),
       estimatedTokens: output.budget.usedTokens, wholeFileEstimatedTokens: estimateTokens(wholeMarkdown),
     } };
   }
   const markdown = excerptSections.join("\n\n") + "\n";
   return { markdown, comparison: {
-    excerpts, resolution, estimatedTokens: estimateTokens(markdown),
+    diagnostics, excerpts, resolution, estimatedTokens: estimateTokens(markdown),
     wholeFileEstimatedTokens: estimateTokens(wholeMarkdown),
   } };
 }

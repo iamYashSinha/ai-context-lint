@@ -58,6 +58,9 @@ export function printReport(report: Report): void {
       }
       if (requiredRoot) console.log(`Highest-ranked file: ${requiredRoot}`);
       if (status === "required-over-budget") {
+        for (const diagnostic of report.excerptBundle?.diagnostics ?? []) {
+          console.log("Excerpt resolution:", JSON.stringify(diagnostic));
+        }
         console.log(`Budget exceeded. Required context needs ${requiredTokens} tokens. No source exported.`);
       } else {
         console.log(`Included files: ${includedFiles.length}`);

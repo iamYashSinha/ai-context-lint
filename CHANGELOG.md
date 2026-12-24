@@ -10,6 +10,8 @@ All notable changes to this project will be documented here.
 
 ### Changed
 
+- Keep excerpt diagnostics on refusal and stop static symbol tracing at external bindings. (#64)
+
 - Reward exact JS/TS declarations in task retrieval, including generic filenames. (#63)
 
 - Prefer public entry points on score ties and identify omitted tied roots. (#61)

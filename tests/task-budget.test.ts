@@ -205,3 +205,29 @@ it("prefers a public entry to tied tests and helpers and names omitted roots", a
   expect((await render(999)).budget?.omittedTiedRoots).toEqual([]);
   expect((await render(10)).budget?.status).toBe("required-over-budget");
 });
+
+it.each([["node:assert", "builtin"], ["example-package", "package"]])(
+  "bounds static %s imports and keeps diagnostics on refusal", async (specifier, kind) => {
+    await writeFile(join(root, "CheckoutTotal.test.ts"),
+      `import check from "${specifier}"; export const checkoutTotal = check("${"large ".repeat(500)}");`);
+    const render = await prepare();
+    const tight = await render(300);
+    expect(tight.budget?.includedFiles).toContain("CheckoutTotal.ts");
+    expect(tight.budget?.includedFiles).not.toContain("CheckoutTotal.test.ts");
+    const refused = await render(0);
+    expect(refused.comparison?.excerpts).toEqual([]);
+    expect(refused.comparison?.diagnostics).toContainEqual(expect.objectContaining({
+      path: "CheckoutTotal.test.ts", kind, specifier,
+    }));
+    expect((await render(2000)).markdown).toContain(`import check from "${specifier}"`);
+  },
+);
+
+it("retains the cause of an atomic fallback on refusal", async () => {
+  await writeFile(join(root, "AlphaBeta.ts"), 'export const load = () => import("./pricing.js");');
+  const result = await (await prepare("alpha beta"))(0);
+  expect(result.comparison?.diagnostics).toContainEqual(expect.objectContaining({
+    path: "AlphaBeta.ts", kind: "dynamic", reason: expect.stringContaining("dynamic import"),
+  }));
+  expect(result.comparison?.excerpts).toEqual([]);
+});

@@ -112,6 +112,8 @@ Ties use path heuristics. Tests, helper directories and internal paths rank lowe
 
 Use a compound identifier such as `CheckoutTotal` or wrap a simple name in backticks. A matching top-level JS/TS declaration outside test paths adds 20 points once per file. Comments and references receive no declaration bonus. Multiple definitions can still match.
 
+Inspect `excerptBundle.diagnostics` for the original selection, even if no excerpts fit. Entries identify the path, kind, reason and optional module specifier. Named and default imports from Node built-ins and package-shaped names retain the import without loading external code. Package-shaped aliases may be local in your build. Dynamic references and unresolved relative imports remain conservative.
+
 [Checkout and payment measurements](tests/fixtures/budget/README.md)
 
 For regular use, run `npm install -g ai-context-lint`, then use `ai-context-lint` directly.
