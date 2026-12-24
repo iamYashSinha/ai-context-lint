@@ -49,6 +49,13 @@ export interface ContextCompilerResult {
 }
 export type ExcerptStatus = "resolved" | "selective-fallback" | "whole-file-fallback";
 
+export interface ResolutionDiagnostic {
+  path: string;
+  kind: "builtin" | "package" | "missing-local" | "dynamic" | "unsupported" | "opaque" | "unresolved-symbol";
+  reason: string;
+  specifier?: string;
+}
+
 export interface ContextExcerpt {
   /** Marks the intact files in a selective-fallback bundle. */
   wholeFileFallback?: true;
@@ -85,6 +92,7 @@ export interface Report {
   contextCompiler?: ContextCompilerResult;
   excerptBundle?: {
     resolution: ExcerptStatus;
+    diagnostics: ResolutionDiagnostic[];
     excerpts: ContextExcerpt[];
     estimatedTokens: number;
     wholeFileEstimatedTokens: number;
