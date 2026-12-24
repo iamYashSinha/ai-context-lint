@@ -4,13 +4,16 @@ All notable changes to this project will be documented here.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-24
+
 ### Added
 
-- Experimental `--focus-method` for `--task` with `--excerpts --budget`. Follow one qualified class method up to four local calls deep. Markdown marks the trace as partial and JSON reports call sites that were skipped. Spare budget can include up to three matching test examples.
+- Experimental `--focus-method` for `--task` with `--excerpts --budget`. Follow one qualified class method up to four local calls deep. Markdown marks the trace as partial and JSON reports call sites that were skipped. Spare budget can include up to three matching test examples ([#74](https://github.com/iamYashSinha/ai-context-lint/pull/74)).
+- [Ten paired Luxon trials](benchmarks/real-issues/LUXON.md) and a compatibility checker covering times with and without AM or PM.
 
 ### Changed
 
-- Task ranking recognizes qualified class methods, exported function parameters and class property uses. A competing local flag gets less weight. JSON includes the strongest symbol match and its line.
+- Task ranking recognizes qualified class methods, exported function parameters and class property uses. A competing local flag gets less weight. JSON includes the strongest symbol match and its line ([#72](https://github.com/iamYashSinha/ai-context-lint/pull/72)).
 - When required context exceeds the budget, the CLI, JSON and Markdown point to the matched symbol location when available. Refusals still export no source.
 
 ## [0.5.0] - 2026-12-24

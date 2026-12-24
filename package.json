@@ -1,6 +1,6 @@
 {
   "name": "ai-context-lint",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Analyze repository context costs and compile task-specific code context for AI coding agents.",
   "type": "module",
   "bin": {
