@@ -104,6 +104,8 @@ diagnostics still describe the original task selection. `excerptBundle.excerpts`
 reflects the exported spans. The independent `--ci --max-tokens` source check runs
 before budgeting.
 
+The JS/TS graph follows static relative imports, re-exports and literal require calls. Budgeted Markdown warns about unresolved local imports. Check `budget.unresolvedLocal` for paths and specifiers, including when the required group exceeds the limit. A fit measures size only.
+
 [Checkout and payment measurements](tests/fixtures/budget/README.md)
 
 For regular use, run `npm install -g ai-context-lint`, then use `ai-context-lint` directly.

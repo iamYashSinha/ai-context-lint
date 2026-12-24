@@ -142,3 +142,32 @@ it("preserves exact Markdown accounting across token digit boundaries", async ()
     expect(markdown).toContain(`${budget!.usedTokens}/${limit} tokens`);
   }
 });
+
+it("follows multiline type imports, barrels and directory cycles without matching prose", async () => {
+  await writeFile(join(root, "AlphaBeta.ts"), `import type {
+    Item
+  } from ".";
+  // import "./fake";
+  export const message = 'require("./fake")';
+  export const entry: Item = 1;`);
+  await writeFile(join(root, "index.ts"), 'export type {\n Item\n } from "./defs.js";');
+  await writeFile(join(root, "defs.ts"), 'import "./AlphaBeta"; export type Item = number;');
+  await writeFile(join(root, "fake.ts"), "export const decoy = true;");
+  for (const mode of [[], ["--excerpts"]]) {
+    const result = cli("--task", "alpha beta", "--budget", "500", "--json", ...mode);
+    const report: Report = JSON.parse(result.stdout);
+    expect(report.dependencyGraph.find(n => n.file === "AlphaBeta.ts")?.imports).toEqual(["index.ts"]);
+    expect(report.budget?.includedFiles).toEqual(["AlphaBeta.ts", "defs.ts", "index.ts"]);
+    expect(report.budget?.unresolvedLocal).toEqual([]);
+  }
+}, 15000);
+
+it("reports missing local dependencies even on refusal", async () => {
+  await writeFile(join(root, "AlphaBeta.ts"), 'import "./missing"; import "external"; export const x = 1;');
+  const render = await prepare("alpha beta");
+  for (const limit of [0, 500]) {
+    const result = await render(limit, false);
+    expect(result.budget?.unresolvedLocal).toEqual([{ path: "AlphaBeta.ts", specifier: "./missing" }]);
+    if (limit) expect(result.markdown).toContain("Incomplete local dependencies");
+  }
+});

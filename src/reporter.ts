@@ -49,6 +49,9 @@ export function printReport(report: Report): void {
     if (report.budget) {
       const { status, usedTokens, limit, requiredRoot, requiredTokens, includedFiles, omitted } = report.budget;
       console.log(`Markdown budget: ${usedTokens}/${limit} estimated tokens`);
+      for (const edge of report.budget.unresolvedLocal) {
+        console.log("Unresolved local dependency:", JSON.stringify(edge));
+      }
       if (requiredRoot) console.log(`Highest-ranked file: ${requiredRoot}`);
       if (status === "required-over-budget") {
         console.log(`Budget exceeded. Required context needs ${requiredTokens} tokens. No source exported.`);
