@@ -10,6 +10,8 @@ All notable changes to this project will be documented here.
 
 ### Changed
 
+- Prefer public entry points on score ties and identify omitted tied roots. (#61)
+
 - Return a distinct no-match result for budget requests without usable source. (#60)
 
 - Follow multiline JS/TS imports, re-exports and relative directory indexes. Warn about missing local modules. (#62)

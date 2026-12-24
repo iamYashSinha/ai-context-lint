@@ -65,6 +65,7 @@ export interface TaskBudget {
   limit: number;
   usedTokens: number;
   requiredTokens: number;
+  omittedTiedRoots: string[];
   suggestion?: string;
   requiredRoot: string | null;
   status: "no-matches" | "fits" | "required-over-budget";

@@ -8,7 +8,7 @@ outputs were byte-identical to that commit.
 | Task | v0.3.0 whole | Previous excerpts | Excerpts at 999 | Excerpts at 300 |
 |---|---:|---:|---:|---:|
 | Checkout total | 493 | 385 | 220 | 220 |
-| Checkout with optional audit | 637 | 548 | 319 | 233 |
+| Checkout with optional audit | 637 | 548 | 319 | 242 |
 | Payment retry | 950 | 903 | 623 | No source, 623 required |
 
 The four-file checkout keeps the same source in both excerpt modes. Compact formatting

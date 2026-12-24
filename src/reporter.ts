@@ -63,6 +63,9 @@ export function printReport(report: Report): void {
         console.log(`Included files: ${includedFiles.length}`);
         for (const file of includedFiles) console.log(`  ${file}`);
       }
+      if (report.budget.omittedTiedRoots.length) {
+        console.log("Tied starting files omitted:", JSON.stringify(report.budget.omittedTiedRoots));
+      }
       console.log(`Omitted to fit budget: ${omitted.length}`);
       for (const unit of omitted) console.log(`  ${unit.id} (${unit.reason})`);
       return;
