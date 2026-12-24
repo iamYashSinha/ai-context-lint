@@ -10,6 +10,8 @@ All notable changes to this project will be documented here.
 
 ### Changed
 
+- Return a distinct no-match result for budget requests without usable source. (#60)
+
 - Follow multiline JS/TS imports, re-exports and relative directory indexes. Warn about missing local modules. (#62)
 
 - Experimental `--excerpts` now keeps local wildcard and namespace modules and their dependencies intact while trimming independent code. JSON reports `selective-fallback` and marks affected excerpts with `wholeFileFallback: true`. Unbounded cases still keep the entire selection.

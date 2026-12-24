@@ -49,6 +49,10 @@ export function printReport(report: Report): void {
     if (report.budget) {
       const { status, usedTokens, limit, requiredRoot, requiredTokens, includedFiles, omitted } = report.budget;
       console.log(`Markdown budget: ${usedTokens}/${limit} estimated tokens`);
+      if (status === "no-matches") {
+        console.log("No matching source.", report.budget.suggestion);
+        return;
+      }
       for (const edge of report.budget.unresolvedLocal) {
         console.log("Unresolved local dependency:", JSON.stringify(edge));
       }

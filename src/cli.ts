@@ -91,6 +91,7 @@ program
     report.excerptBundle = bundle?.comparison;
     report.budget = bundle?.budget;
     if (report.budget?.status === "required-over-budget") process.exitCode = 1;
+    if (report.budget?.status === "no-matches") process.exitCode = 2;
     if (options.output !== undefined && contextCompiler) {
       try {
         const destination = path.resolve(options.output);

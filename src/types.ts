@@ -65,8 +65,9 @@ export interface TaskBudget {
   limit: number;
   usedTokens: number;
   requiredTokens: number;
+  suggestion?: string;
   requiredRoot: string | null;
-  status: "fits" | "required-over-budget";
+  status: "no-matches" | "fits" | "required-over-budget";
   includedFiles: string[];
   omitted: { id: string; path: string; reason: "required-over-budget" | "budget-limit" }[];
 }
